@@ -29,4 +29,4 @@ flowchart LR
 
 接着 [给文档站接入问答](./ai-assistant)，用同一个已知问题确认服务确实查了 CNB，网页可以展示正确答案和打开来源。需要让外部 AI 客户端直接检索时，再接入 [MCP](../features/mcp-endpoint)。
 
-> 想让编码 Agent 帮你接入，可以先安装 `cnb-docs-rag`，再让它按当前仓库的文档路径和部署方式完成配置。 [Skills 安装说明](https://cnb.cool/shenzhen/lecturer/vector-mcp-edge#安装-skills)
+> 想让编码 Agent 帮你接入，可以先安装 `cnb-docs-rag`，再让它按当前仓库的文档路径和部署方式完成配置。 [Skills 安装说明](https://cnb.cool/shenzhen/lecturer/vector-mcp-edge/-/tree/main/skills)

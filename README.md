@@ -42,40 +42,10 @@
 一键全局安装本仓库的 RAG 总入口和六个专项 Skill。
 
 ```bash
-npx --yes skills add https://cnb.cool/shenzhen/lecturer/vector-mcp-edge.git --skill '*' -g -y
+npx --yes skills add https://cnb.cool/shenzhen/lecturer/vector-mcp-edge/-/tree/main/skills --skill '*' -g -y
 ```
 
-安装到当前项目时，去掉 `-g`。已有问答接口的项目也可以用下面的命令单独安装前端 Skill。用 `--agent` 可指定目标 Agent。 [skills CLI](https://github.com/vercel-labs/skills/blob/main/docs/commands.md)
-
-```bash
-npx skills add https://cnb.cool/shenzhen/lecturer/vector-mcp-edge.git --skill cnb-docs-chat
-```
-
-| Skill | 用途 |
-| --- | --- |
-| `cnb-docs-rag` | 检查项目现状并串起索引、服务端接入、前端和验证 |
-| `cnb-docs-index` | 合并 CNB 知识库流水线并验证文档召回 |
-| `cnb-rag-makers` | 接入 EdgeOne Makers 托管 Agent |
-| `cnb-rag-backend` | 把 CNB 检索接入自有后端或独立问答服务 |
-| `cnb-docs-chat` | 把已有问答 API 接到文档站，显示回答和来源 |
-| `cnb-docs-mcp` | 为编辑器等 MCP 客户端提供文档检索工具 |
-| `cnb-rag-diagnostics` | 分段排查索引、检索、模型调用和前端渲染 |
-
-完整接入时，可以把这句话交给编码 Agent：
-
-> 用 `cnb-docs-rag` 给这个文档站接入 CNB 知识库问答。沿用现有部署和流水线，先验证能召回一篇已知文档，再接问答和来源链接。
-
-配置流水线时，也可以一键全局安装 CNB 官方 Skills。 [CNB Skills README](https://cnb.cool/cnb/skills/cnb-skill)
-
-```bash
-npx skills add https://cnb.cool/cnb/skills/cnb-skill.git -g -y
-```
-
-如只需流水线和文档查询能力，可在当前项目中安装这两个 Skill。
-
-```bash
-npx skills add https://cnb.cool/cnb/skills/cnb-skill.git --skill cnb-pipeline --skill cnb-docs
-```
+查看技能清单、按需安装命令和使用示例。 [Skills 目录](./skills)
 
 ## 选择接入方式
 
