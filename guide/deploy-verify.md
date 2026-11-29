@@ -4,7 +4,7 @@
 
 > 本页为 **路线 A（EdgeOne Makers）** 的最后一步。如果你走的是 **路线 B（自有后端）**，部署与验证请看 [B1. 服务端接入 CNB RAG](./self-hosted-agent) 与 [B2. 前端对接自有问答接口](./self-hosted-frontend)。
 
-## 两种发布工作流
+## 发布流程
 
 推荐首次上线先走 **方式一（CLI 手动 Preview 部署）** 快速验证环境变量与链路；稳定后切换为 **方式二（CNB Git Tag 自动部署）** 实现日常规范发布。
 
@@ -24,7 +24,7 @@ flowchart TD
     style Verify fill:#e8f5e9,stroke:#2e7d32
 ```
 
-## 前置：核对 EdgeOne Makers 线上环境变量
+## 核对线上变量
 
 在触发任何部署前，先打开 EdgeOne Makers 控制台进入你的项目设置，确认以下 3 件事：
 
@@ -35,7 +35,7 @@ flowchart TD
 
 ---
 
-## 方式一：CLI 手动预览部署（推荐先跑通）
+## 方式一：CLI 预览
 
 在已通过 `edgeone makers link` 关联好的项目根目录执行：
 
@@ -54,11 +54,11 @@ npm run deploy:makers -- -e preview --platform skill-unknown
 
 ---
 
-## 方式二：通过 CNB Git Tag 自动部署（推荐日常发布）
+## 方式二：Tag 部署
 
 本仓库通过 `.cnb/pipeline/deploy-edgeone.yml` 实现“**推 `main` 建知识库，打 Tag 发线上**”的解耦发布流程，避免每次改错别字都重复触发全量构建部署。
 
-### 1. 改造流水线配置（复用本仓库必改 3 处）
+### 1. 改造流水线
 
 打开 `.cnb/pipeline/deploy-edgeone.yml`，把下面标注的三处替换为你自己的配置：
 
@@ -89,7 +89,7 @@ $:
 如果你的密钥 YAML 文件配置了 `allow_events` 或 `allow_branches` 白名单，必须放行 `tag_push` 事件以及对应的标签模式（例如 `v*`），否则流水线会在读取 `EO_SECRET` 时失败。详见 [CNB 文件引用权限](https://docs.cnb.cool/zh/build/file-reference.html)。
 :::
 
-### 2. 推送版本标签触发部署
+### 2. 推送 Tag
 
 先推送 `main` 分支并确认 CNB 知识库向量化成功，再从远端 `main` 最新提交打一个未使用过的版本标签并推送（[CNB Tag 触发规则](https://docs.cnb.cool/zh/build/trigger-rule.html#tag-shi-jian)）：
 
@@ -103,11 +103,13 @@ git push origin refs/tags/v1.0.0
 
 ---
 
-## 线上全链路验收清单
+## 上线验收
 
 将 `SITE` 替换为你部署成功的真实域名，按顺序逐项验收：
 
-### 1. 验收 Cloud Function 健康检查与 MCP（如已启用 [A2](./makers-mcp)）
+### 1. 验证健康与 MCP
+
+如已按 [A2. 接入 MCP 端点](./makers-mcp) 启用云函数，依次检查：
 
 ```bash
 SITE='https://<你的域名>'
@@ -125,7 +127,7 @@ curl -fsS "$SITE/mcp" \
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"query_knowledge_base","arguments":{"query":"你的文档问题","top_k":3}}}'
 ```
 
-### 2. 验收 `/chat` 多轮会话与 `/stop` 中止
+### 2. 验证问答与中止
 
 ```bash
 CONVERSATION_ID=$(uuidgen)
@@ -154,7 +156,7 @@ curl -fsS "$SITE/stop" \
 
 预期返回 `{"status":"aborting","conversation_id":"..."}` 且前一个流式请求立即终止。
 
-### 3. 浏览器最终检查 Checklist
+### 3. 浏览器检查
 
 - [ ] 打开站点首页和任意文档页，静态资源与深浅色主题正常。
 - [ ] 点击右上角 **问 AI**，问一条已知文档问题，状态栏正确显示检索成功条数。

@@ -4,7 +4,7 @@
 
 <WebChatDemo />
 
-## 本站能体验哪些能力？
+## 核心体验能力
 
 ```mermaid
 flowchart LR
@@ -39,7 +39,7 @@ flowchart LR
 | **3. 演示文稿（Slidev）** | 全屏浏览“从传统搜索到 RAG 智能检索的进化之路”完整分享幻灯片 | [演示文稿](./slides) |
 | **4. 架构与方案选型** | 看清 CNB 知识库、Makers 托管 Agent、Node Cloud Function 与自有后端的职责边界和演进脉络 | [架构全景图](./architecture) · [方案演进与对比](./solutions) |
 
-## 体验完想给自己的文档站搭一套？
+## 开始搭建
 
 - **EdgeOne Makers 一体化托管**：了解方案组成 [Makers 托管方案](./solution-go-function)，或按 [搭建教程](/guide/) 从零搭建。
 - **保留原有托管平台（Vercel / GitHub Pages / 自有服务器）**：前往 [自有后端接入](/guide/self-hosted-agent)。

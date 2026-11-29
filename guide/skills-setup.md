@@ -2,7 +2,7 @@
 
 如果你平时使用 **Claude Code、Cursor、Codex、Antigravity** 等支持 Agent Skills 的编码工具，无需手动逐个复制文件。本仓库自带 7 个专项 Skill，可以让编码 Agent 自动识别你的文档站结构（VitePress、Docusaurus 等）与现有部署方式，按顺序完成索引、服务端、前端与诊断验证。
 
-## Skill 协作流程
+## 协作流程
 
 安装后只需调用总入口 `cnb-docs-rag`，它会先检查当前项目现状，再按需串联对应子 Skill：
 
@@ -26,9 +26,9 @@ flowchart TD
     style Diag fill:#ffebee,stroke:#c62828
 ```
 
-## 第一步：安装 Skills
+## 安装 Skills
 
-### 一键全局安装全部 7 个 Skill（推荐）
+### 全局安装（推荐）
 
 在任意终端执行：
 
@@ -36,7 +36,7 @@ flowchart TD
 npx --yes skills add https://cnb.cool/shenzhen/lecturer/vector-mcp-edge/-/tree/main/skills -g -y
 ```
 
-### 按需安装单个 Skill 到当前项目
+### 按需安装单个
 
 如果你只需要某一个环节（例如后端已经就绪，只想给文档站接前端问答组件），去掉 `-g` 并通过 `--skill` 指定：
 
@@ -46,7 +46,7 @@ npx skills add https://cnb.cool/shenzhen/lecturer/vector-mcp-edge/-/tree/main/sk
 
 > 可配合 `--agent` 指定目标工具，详见 [Skills CLI 命令文档](https://github.com/vercel-labs/skills/blob/main/docs/commands.md)。
 
-### 可选：顺手安装 CNB 官方辅助 Skills
+### CNB 官方 Skills
 
 编写复杂 `.cnb.yml` 流水线或查阅 CNB 平台文档时，建议一并安装 CNB 官方 Skills（[CNB Skills 仓库](https://cnb.cool/cnb/skills/cnb-skill)）：
 
@@ -54,7 +54,7 @@ npx skills add https://cnb.cool/shenzhen/lecturer/vector-mcp-edge/-/tree/main/sk
 npx skills add https://cnb.cool/cnb/skills/cnb-skill.git -g -y
 ```
 
-## 7 个 Skill 职责一览
+## Skill 职责表
 
 | Skill | 作用 | 什么时候单独调用 |
 | --- | --- | --- |
@@ -66,7 +66,7 @@ npx skills add https://cnb.cool/cnb/skills/cnb-skill.git -g -y
 | `cnb-docs-mcp` | 搭建并验证标准 Streamable HTTP `/mcp` 端点 | 需要给 Cursor / Claude / VS Code 暴露检索工具 |
 | `cnb-rag-diagnostics` | 按“CNB 召回 → 服务端 → MCP → 前端”分段定位故障 | 问答没依据、空结果、503 或前端不显示来源 |
 
-## 第二步：直接复制 Prompt 交给编码 Agent
+## 推荐 Prompt
 
 在你的文档项目根目录打开编码 Agent，按当前场景复制下面对应的提示词即可：
 
@@ -98,7 +98,7 @@ CNB 知识库已完成向量化，请保留原有 edgeone.json 构建配置，�
 
 :::
 
-## 交给 Agent 后你需要做的事
+## 手动确认项
 
 即使使用 Skills，出于安全边界，以下三项仍需要你亲自完成或确认：
 

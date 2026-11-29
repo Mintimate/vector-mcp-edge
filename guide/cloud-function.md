@@ -4,7 +4,7 @@
 
 **前置条件**：已完成 [2. 向量化配置与检索验证](./knowledge-base)，手头已有验证通过的 `CNB_KNOWLEDGE_BASE_URL` 和 `CNB_KNOWLEDGE_BASE_TOKEN`。
 
-## 托管 Agent 运行原理
+## 运行原理
 
 把站点部署到 EdgeOne Makers 后，同一个项目可以按目录约定自动注册静态站点、`agents/` 托管 Agent 与 `cloud-functions/` 云函数路由。用户提问时，Agent 运行时会自动串联会话存储、模型网关和 CNB 知识库检索：
 
@@ -31,16 +31,16 @@ sequenceDiagram
     Agent-->>Browser: SSE: usage + [DONE]
 ```
 
-## 第一步：准备项目文件与依赖
+## 准备文件与依赖
 
 EdgeOne Makers 通过根目录 `edgeone.json` 识别构建配置与 Agent 框架，并根据 `agents/` 目录自动注册路由（[Makers Agent 概览](https://pages.edgeone.ai/document/agents) · [edgeone.json 配置](https://pages.edgeone.ai/document/edgeone-json)）。
 
 请按你的起点选择操作方式：
 
-### 场景 1：基于本模板仓库开发
+### 基于本模板
 本仓库已内置全部 `agents/`、依赖与 `edgeone.json`，你只需确认 `edgeone.json` 中的 `name` 已改为自己的项目名，并按需调整 `agents/chat/index.ts` 中的 `INSTRUCTIONS`（领域提示词），然后直接跳到 [配置服务端环境变量](#配置服务端环境变量)。
 
-### 场景 2：集成到已有 VitePress（或其他文档）项目
+### 集成到已有项目
 
 1. **安装运行时与 CLI 依赖**（要求 Node.js `>= 24.11.0`）：
 
@@ -109,10 +109,10 @@ Makers Agent 从运行时 `context.env` 读取凭据。为避免混淆，按来�
 
 ## 本地联调
 
-### 1. 准备本地 `.env`
+### 1. 准备 .env
 将 `.env.example` 复制为 `.env` 并填入真实的 CNB 与模型网关配置。
 
-### 2. 关联 Makers 项目并启动本地代理
+### 2. 启动本地代理
 
 ```bash
 npm ci
@@ -128,7 +128,7 @@ npm run dev:makers -- --skip-env-sync --skip-ai-gateway-sync
 
 启动后，CLI 会输出本地代理地址（默认为 `http://127.0.0.1:8088`）。**注意：联调必须访问 8088 代理端口，而不是 VitePress 裸端口（5173）**。
 
-### 3. 用 `curl` 验证 `/chat` 流式问答与检索链路
+### 3. curl 验证
 
 ```bash
 CONVERSATION_ID=$(uuidgen)
@@ -138,7 +138,7 @@ curl -N http://127.0.0.1:8088/chat \
   -d '{"message":"你的文档里的一个具体问题？"}'
 ```
 
-### 预期 SSE 输出示例
+### 预期输出
 
 正常链路会依次推送以下事件（确认包含 `tool_call`、`tool_result` 的 `status: "ok"` 以及带来源链接的 `ai_response`）：
 

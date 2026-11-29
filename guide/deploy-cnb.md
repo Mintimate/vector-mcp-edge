@@ -4,7 +4,7 @@
 
 > 无论你的文档站后续部署在 EdgeOne Makers、Vercel、GitHub Pages 还是内网服务器，都可以把 CNB 当作专用的文档镜像/索引仓库——**网站本身不需要迁移托管平台**。
 
-## 托管方式与映射关系
+## 托管方式
 
 ```mermaid
 flowchart LR
@@ -24,7 +24,7 @@ flowchart LR
     style API fill:#e8f5e9,stroke:#2e7d32
 ```
 
-## 第一步：创建 CNB 仓库并确认 `仓库 slug`
+## 1. 创建仓库
 
 1. 登录 [CNB 平台](https://cnb.cool/)，进入你已有的组织（或新建一个组织）。
 2. 新建一个代码仓库（例如 `my-docs`），记下浏览器地址栏里的完整路径：
@@ -35,7 +35,7 @@ flowchart LR
 
 ![CNB 仓库界面与 slug 位置](./assets/cnb-repo-detail.webp)
 
-## 第二步：将文档推送到 CNB
+## 2. 推送文档
 
 根据你的起点二选一：
 

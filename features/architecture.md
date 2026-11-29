@@ -2,7 +2,7 @@
 
 CNB 负责文档自动分块、向量化与语义检索。同一份向量知识库可以同时服务于 **EdgeOne Makers 一体化托管（网页 Agent + MCP）**，或接入你现有的 **自有后端服务**。
 
-## 路线 A：本站的 EdgeOne Makers 混合架构
+## 路线 A：Makers 架构
 
 ```mermaid
 flowchart TB
@@ -41,7 +41,7 @@ flowchart TB
 4. **平台托管推理**：Makers 运行时向 Agent 注入 AI Gateway、`context.store` 会话存储与中止信号。
 5. **证据生成与流式推送**：Agent 调用 `query_knowledge_base` 获取真实片段与文档 URL，通过 SSE 依次推送 `thinking`、`tool_call`、`tool_result`、`ai_response`、`usage` 与 `[DONE]`。
 
-### 为什么按运行时拆分职责？
+### 为什么拆分职责
 
 | 模块 | 单一职责 | 拆分收益 |
 | --- | --- | --- |
@@ -52,7 +52,7 @@ flowchart TB
 
 ---
 
-## 路线 B：保留现有托管的自有后端架构
+## 路线 B：自有后端架构
 
 如果文档站已经托管在 Vercel、Cloudflare Pages、GitHub Pages 或企业内网，站点本身无需迁移，只需把 CNB 当作知识索引仓库，在你的服务端增加检索步骤即可：
 

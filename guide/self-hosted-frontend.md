@@ -4,7 +4,7 @@
 
 > 本页对应 **路线 B（自有后端 JSON 协议）**。如果你使用的是 EdgeOne Makers 托管 Agent，请查看 [A3. 集成网页端 AI 助手](./ai-assistant)。
 
-## 前后端交互约定
+## 交互约定
 
 ```mermaid
 sequenceDiagram
@@ -27,7 +27,7 @@ sequenceDiagram
     end
 ```
 
-## 方式一：直接复用轻量客户端模块（推荐）
+## 方式一：复用客户端
 
 本仓库提供了可直接拷贝到前端项目的 [`skills/cnb-docs-chat/assets/chat-client.mjs`](https://cnb.cool/shenzhen/lecturer/vector-mcp-edge/-/blob/main/skills/cnb-docs-chat/assets/chat-client.mjs)，它已内置以下能力：
 - 自动识别 `application/json`（路线 B）和 `text/event-stream`（路线 A）；
@@ -60,7 +60,7 @@ export async function handleSubmit(question) {
 }
 ```
 
-## 方式二：零依赖原生 `fetch` 对接
+## 方式二：原生 fetch
 
 如果你的后端沿用自定义 JSON 字段或想极简接入，只需不到 20 行原生代码：
 
@@ -82,7 +82,7 @@ async function askDocs(message, signal) {
 }
 ```
 
-## 安全渲染答案与来源链接
+## 来源安全渲染
 
 在前端展示后端返回的 `answer` 和 `sources` 时，务必注意 3 点安全与体验细节：
 
@@ -112,15 +112,15 @@ function renderSources(container, sources = []) {
 }
 ```
 
-## 常见文档框架的挂载位置
+## 框架挂载位置
 
 | 文档框架 | 推荐挂载位置 |
 | --- | --- |
-| **VitePress** | `.vitepress/theme/Layout.vue` 的 `#nav-bar-content-after` 插槽（可参考 [A3 的 Layout 写法](./ai-assistant#2-在主题布局中挂载组件)） |
+| **VitePress** | `.vitepress/theme/Layout.vue` 的 `#nav-bar-content-after` 插槽（可参考 [A3 的 Layout 写法](./ai-assistant#2-挂载布局)） |
 | **Docusaurus** | 通过 `swizzle` 包装 `NavbarItem` 或 `Root` 组件，在导航栏右侧挂载问答按钮 |
 | **MkDocs / 静态 HTML** | 在自定义主题模板或 `extra_javascript` 中注入右下角悬浮问答入口 |
 
-## 路线 B 最终验收清单
+## 验收清单
 
 - [ ] 浏览器 DevTools 的 Network 面板中，发往 `/api/chat` 的请求不含任何 CNB Token 或模型 API Key。
 - [ ] 用文档中特有的术语提问，页面能展示与文档一致的回答。

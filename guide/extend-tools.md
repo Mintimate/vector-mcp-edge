@@ -2,7 +2,7 @@
 
 **本节目标**：按需为外部客户端（`/mcp`）或网页助手（`/chat`）增加新的业务工具，例如返回发版公告、查版本号、提供指定专题导航链接或调用内部只读 API。
 
-## 两个入口的工具如何分工？
+## 工具分工
 
 注意：**外部 MCP 工具和网页 Agent 工具是分开注册的**，互不影响，你可以只给其中一方添加，也可以两端同步扩展。
 
@@ -30,11 +30,11 @@ flowchart LR
     style Agent fill:#e8f5e9,stroke:#388e3c
 ```
 
-## 一、为 MCP 端点（`/mcp`）添加工具
+## 扩展 MCP 工具
 
 外部 AI 客户端（Cursor、Claude、VS Code 等）通过 `tools/list` 发现工具，再通过 `tools/call` 调用。所有定义集中在 [`cloud-functions/mcp.js`](https://cnb.cool/shenzhen/lecturer/vector-mcp-edge/-/blob/main/cloud-functions/mcp.js)。
 
-### 1. 在 `tools` 数组中声明工具元信息
+### 1. 声明工具定义
 
 写清动词语义的 `name`、面向模型阅读的英文 `description` 与参数约束 `inputSchema`：
 
@@ -49,7 +49,7 @@ flowchart LR
 }
 ```
 
-### 2. 在 `callTool()` 中增加分发逻辑
+### 2. 实现工具分发
 
 复用文件内的 `rpcOK` 和 `textContent` 工具函数，返回清晰易读的 Markdown：
 
@@ -62,7 +62,7 @@ if (name === 'get_deployment_docs') {
 }
 ```
 
-### 3. 本地验证新工具
+### 3. 本地验证
 
 启动 Makers 本地代理（`npm run dev:makers -- --skip-env-sync --skip-ai-gateway-sync`）后，先后验证工具发现与工具调用：
 
@@ -78,7 +78,7 @@ curl -fsS http://127.0.0.1:8088/mcp \
   -d '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"get_deployment_docs","arguments":{}}}'
 ```
 
-## 二、为网页托管 Agent（`/chat`）添加工具
+## 扩展 Agent 工具
 
 网页端 Agent 使用 OpenAI Agents SDK 的 `tool()` 配合 `zod` 校验参数，可以参考 [`agents/chat/_knowledge.ts`](https://cnb.cool/shenzhen/lecturer/vector-mcp-edge/-/blob/main/agents/chat/_knowledge.ts) 的写法：
 

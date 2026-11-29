@@ -21,16 +21,16 @@ EdgeOne Makers 的路径级 Node.js 服务端函数。本项目用 `cloud-functi
 ## Edge Function
 运行在边缘节点的轻量函数运行时。本项目早期的纯 JS MCP 方案使用过这一运行时（现已归档）。
 
-## MCP（Model Context Protocol）
+## MCP
 AI 客户端与外部数据源/工具交互的开放标准协议。通过暴露 `/mcp` 端点，Cursor、Claude Desktop、VS Code、Cherry Studio 等客户端即可直接调用文档检索工具。
 
 ## Streamable HTTP
 MCP 标准传输方式之一，支持单端点同时处理标准 JSON 响应与增量流式事件响应。
 
-## SSE（Server-Sent Events）
+## SSE
 基于 HTTP 的服务端单向事件流协议（`text/event-stream`）。本项目 `/chat` 接口通过 SSE 实时推送检索阶段、增量回答、Token 用量与结束标记 `[DONE]`。
 
-## RAG（Retrieval-Augmented Generation）
+## RAG
 检索增强生成。先从向量知识库召回与问题最相关的文档片段，再把片段作为事实依据交给大模型生成带来源链接的回答。
 
 ## Tool Calling

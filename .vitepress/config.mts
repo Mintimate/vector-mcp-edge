@@ -23,7 +23,7 @@ export default withMermaid(
       logo: '/favicon.svg',
       outline: {
         label: '本页导航',
-        level: [2, 6]
+        level: [2, 3]
       },
       docFooter: {
         prev: '上一页',
@@ -51,6 +51,7 @@ export default withMermaid(
           {
             text: '这里开始',
             items: [
+              { text: '上手体验', link: '/features/' },
               { text: '方案演进与对比', link: '/features/solutions' }
             ]
           },
@@ -59,7 +60,7 @@ export default withMermaid(
             items: [
               { text: '架构全景图', link: '/features/architecture' },
               { text: 'Makers 托管方案', link: '/features/solution-go-function' }
-              ]
+            ]
           },
           {
             text: '历史方案（已归档）',
@@ -81,38 +82,38 @@ export default withMermaid(
           {
             text: '开始之前',
             items: [
-              { text: '搭建总览与路线选择', link: '/guide/' },
-              { text: '用 AI Skills 自动接入', link: '/guide/skills-setup' },
-              { text: '快速开始：跑通本模板', link: '/guide/getting-started' }
+              { text: '总览与选型', link: '/guide/' },
+              { text: 'AI Skills 接入', link: '/guide/skills-setup' },
+              { text: '快速跑通模板', link: '/guide/getting-started' }
             ]
           },
           {
-            text: '第一步：准备 CNB 知识库',
+            text: 'CNB 知识库',
             items: [
-              { text: '1. 托管文档到 CNB', link: '/guide/deploy-cnb' },
-              { text: '2. 向量化配置与检索验证', link: '/guide/knowledge-base' }
+              { text: '1. 托管到 CNB', link: '/guide/deploy-cnb' },
+              { text: '2. 向量化与验证', link: '/guide/knowledge-base' }
             ]
           },
           {
-            text: '路线 A：EdgeOne Makers 一体化托管',
+            text: '路线 A：Makers 托管',
             items: [
-              { text: 'A1. 配置托管 Agent 与本地联调', link: '/guide/cloud-function' },
-              { text: 'A2. 接入 MCP 端点（可选）', link: '/guide/makers-mcp' },
-              { text: 'A3. 集成网页端 AI 助手', link: '/guide/ai-assistant' },
-              { text: 'A4. 部署上线与全链路验收', link: '/guide/deploy-verify' }
+              { text: 'A1. 托管 Agent 联调', link: '/guide/cloud-function' },
+              { text: 'A2. 接入 MCP（可选）', link: '/guide/makers-mcp' },
+              { text: 'A3. 集成网页助手', link: '/guide/ai-assistant' },
+              { text: 'A4. 部署与验收', link: '/guide/deploy-verify' }
             ]
           },
           {
-            text: '路线 B：自有后端接入',
+            text: '路线 B：自有后端',
             items: [
-              { text: 'B1. 服务端接入 CNB RAG', link: '/guide/self-hosted-agent' },
-              { text: 'B2. 前端对接自有问答接口', link: '/guide/self-hosted-frontend' }
+              { text: 'B1. 服务端接入', link: '/guide/self-hosted-agent' },
+              { text: 'B2. 前端对接', link: '/guide/self-hosted-frontend' }
             ]
           },
           {
             text: '进阶与维护',
             items: [
-              { text: '扩展 MCP 与 Agent 工具', link: '/guide/extend-tools' },
+              { text: '扩展工具', link: '/guide/extend-tools' },
               { text: '最佳实践', link: '/guide/best-practices' },
               { text: '故障排查', link: '/guide/troubleshooting' },
               { text: '常见问题 FAQ', link: '/guide/faq' },
@@ -123,7 +124,7 @@ export default withMermaid(
             text: '历史归档',
             collapsed: true,
             items: [
-              { text: 'JS Edge Function 实现 MCP（已归档）', link: '/guide/mcp-server' }
+              { text: 'JS Edge Function MCP', link: '/guide/mcp-server' }
             ]
           }
         ]

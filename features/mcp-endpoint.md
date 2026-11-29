@@ -4,11 +4,11 @@
 
 > 💡 这是 [Makers 托管方案](./solution-go-function) 的外部协议入口。你可以先用下方调试台在浏览器里直接发真实请求，再把配置复制到 Cursor、VS Code、Claude 或 Cherry Studio 中使用。
 
-## 在线调试（浏览器直连）
+## 在线调试
 
 <McpPlayground />
 
-## 端点与工具一览
+## 端点与工具
 
 | 项目 | 说明 |
 | --- | --- |
@@ -24,7 +24,7 @@
 | `get_quickstart` | 无 | 获取当前 Makers 快速开始步骤指南 |
 | `get_solutions` | 无 | 查看现行 Makers 混合架构与历史方案的对比摘要 |
 
-## 接入你的 AI 客户端
+## 客户端接入
 
 复制对应客户端的配置即可立即接入本站知识库：
 
@@ -100,7 +100,7 @@ Cherry Studio 的配置格式与其他客户端不同：地址字段为 `baseUrl
 
 ![在 Cherry Studio 中添加本站 MCP 服务](../guide/assets/cherry-studio-add-mcp.webp)
 
-## 试试在 AI 工具里问这些问题
+## 推荐测试问题
 
 接入客户端后直接用自然语言提问，模型会自动决定调用哪个工具：
 
@@ -110,7 +110,7 @@ Cherry Studio 的配置格式与其他客户端不同：地址字段为 `baseUrl
 - *“本地跑通这个项目需要几步？”* → 调用 `get_quickstart`
 - *“现在的 Makers 方案和旧版 Go RAG 有什么区别？”* → 调用 `get_solutions`
 
-## 终端 `curl` 验证示例
+## curl 验证
 
 ```bash
 # 1. 探活检查

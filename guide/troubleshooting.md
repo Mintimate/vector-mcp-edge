@@ -2,7 +2,7 @@
 
 遇到“问 AI 报错”“回答胡编乱造”“MCP 连不上”时，**不要一上来就盲改前端或提示词**。按数据流动方向从底向上做 **4 层分段隔离**，通常 2 分钟就能定位真正出问题的环节。
 
-## 4 层排查定位图
+## 排查定位图
 
 ```mermaid
 flowchart TD
@@ -25,9 +25,9 @@ flowchart TD
 
 ---
 
-## 一、CNB 索引与召回层
+## 一、CNB 召回层
 
-### 1.1 直连 CNB 检索返回空数组 `[]`
+### 1.1 检索返回空数组
 **可能原因**：
 - 刚推送文档，“向量化数据”流水线尚未跑完或失败；
 - `.cnb.yml`（或 `.cnb/pipeline/knowledge-base.yml`）的 `include` / `exclude` 没覆盖到目标文件；
@@ -38,7 +38,7 @@ flowchart TD
 2. 检查 `include` 路径是否与真实目录一致（例如文档在 `docs/` 下却写了 `guide/**.md`）。
 3. 按 [验证检索](./knowledge-base#验证检索) 用文档中**原封不动的长标题或特有术语**重试。
 
-### 1.2 CNB API 返回 `HTTP 401` 或 `HTTP 403`
+### 1.2 返回 401 / 403
 **可能原因**：
 - 请求头缺少 `Bearer ` 前缀（现行接口需 `Authorization: Bearer $CNB_TOKEN`）；
 - 令牌已过期、未勾选 `repo-code` 只读权限，或“资源范围”未涵盖当前仓库。
@@ -47,9 +47,9 @@ flowchart TD
 
 ---
 
-## 二、Makers Agent / 自有后端与环境变量层
+## 二、服务端与变量
 
-### 2.1 回答看似流畅，但没有文档依据或出现幻觉链接
+### 2.1 回答无文档依据
 **排查顺序**：
 1. 先按第一层确认 CNB 本身能召回该问题。
 2. 再用 `curl` 直接调用问答接口：
@@ -57,7 +57,7 @@ flowchart TD
    - **路线 B（自有后端）**：检查服务端是否在调用模型前先查了 CNB，确认返回的 JSON 中 `sources` 是否非空。
 3. 如果服务端返回的来源正确、但网页没展示，跳至第四层排查前端渲染。
 
-### 2.2 `/chat` 返回 `HTTP 503` 或提示环境变量缺失
+### 2.2 /chat 返回 503
 **可能原因**：
 - Makers 控制台中缺少 `CNB_KNOWLEDGE_BASE_URL`、`CNB_KNOWLEDGE_BASE_TOKEN`、`AI_GATEWAY_API_KEY` 或 `AI_GATEWAY_BASE_URL` 中的某一项；
 - 变量只填在了 **Production**，而你正在访问 **Preview** 预览环境（或反之）；
@@ -65,14 +65,14 @@ flowchart TD
 
 **排查步骤**：对照 [Makers 服务端环境变量](./cloud-function#配置服务端环境变量) 或 [自有后端环境变量](./self-hosted-agent#准备-cnb-和模型) 逐项核对变量名、非空值和环境作用域，修改后重新部署使其生效。
 
-### 2.3 `/chat` 返回 `HTTP 400`
+### 2.3 /chat 返回 400
 **可能原因**：请求缺少 `makers-conversation-id` 请求头或请求体 `message` 为空。
 
 **排查步骤**：
 1. 在浏览器 Network 面板确认请求头带有 `makers-conversation-id`（36 位 UUID）。
 2. 确认访问的是 Makers 代理端口（默认 `http://127.0.0.1:8088`）而非 VitePress 裸静态端口（`5173`）。
 
-### 2.4 本地预览正常，线上构建或部署失败
+### 2.4 线上构建失败
 **可能原因**：
 - 本地 Node 版本与 `edgeone.json` 里的 `nodeVersion`（`24.11.0`）不一致；
 - CNB 自动部署流水线的密钥仓库未放行 `tag_push` 事件，或仍残留原作者的 `sync-github.yml` 引用；
@@ -86,7 +86,7 @@ flowchart TD
 
 ## 三、MCP 端点层
 
-### 3.1 部署成功但 `/mcp` 返回 404 或无响应
+### 3.1 /mcp 无响应
 **可能原因**：
 - 文件不在根目录 `cloud-functions/mcp.js`（Makers 按文件路径注册路由）；
 - 修改完文件后尚未重新发布到目标环境。
@@ -95,29 +95,29 @@ flowchart TD
 1. 先用 `curl -i https://<你的域名>/api/v1/health` 验证 Node Cloud Function 整体是否生效。
 2. 再用 `curl -i https://<你的域名>/mcp` 检查状态码与返回 JSON，核对部署日志中是否识别了 `cloud-functions/mcp.js`。
 
-### 3.2 `tools/list` 正常，但 `tools/call` 报错
+### 3.2 tools/call 报错
 **可能原因**：
 - JSON-RPC 请求体缺少 `jsonrpc: "2.0"`、`method: "tools/call"` 或 `params.name` 拼写不一致；
 - 缺少必填参数 `arguments.query`；
 - 云函数访问 CNB 上游失败（此时返回体中 `result.isError` 为 `true`，并附带具体错误信息）。
 
-### 3.3 外部 AI 客户端（Cursor / Cherry Studio 等）连不上 MCP
+### 3.3 客户端连不上
 **可能原因**：
 - URL 填错（漏了 `/mcp` 或用了未开放签名的 Preview 临时链接）；
 - 传输类型配置错误（应为 `streamable-http`，注意 Cherry Studio 需用 `baseUrl` + `type` 字段而非 `url` + `transport`）；
 - 客户端缓存了旧配置未重启。
 
-**排查步骤**：先在终端用 [A2 的本地验证命令](./makers-mcp#本地验证-mcp-与健康检查) 验证服务端正常，再核对客户端 JSON 字段并重启客户端。
+**排查步骤**：先在终端用 [A2 的本地验证命令](./makers-mcp#本地验证) 验证服务端正常，再核对客户端 JSON 字段并重启客户端。
 
 ---
 
-## 四、网页前端与交互层
+## 四、网页前端层
 
-### 4.1 本地点“问 AI”一直报错或返回 404
+### 4.1 本地点问 AI 报错
 **最常见原因**：访问了 `npm run dev` 启动的 VitePress 静态端口（`http://localhost:5173`），该端口没有 `/chat` 和 `/stop` 路由。请改用 `npm run dev:makers -- --skip-env-sync --skip-ai-gateway-sync` 并访问输出的 `http://127.0.0.1:8088`。
 
-### 4.2 点击“停止生成”无效
+### 4.2 停止生成无效
 **排查步骤**：确认 `/stop` 请求体传入 `{ "conversation_id": "<UUID>" }`，**且** `makers-conversation-id` 请求头携带完全一致的 UUID（`agents/stop/index.ts` 会校验两者一致后才调用 `abortActiveRun`）。
 
-### 4.3 自有后端（路线 B）浏览器报 CORS 跨域错误
+### 4.3 CORS 跨域错误
 **排查步骤**：优先通过 Nginx / Vercel `rewrites` 做同域反向代理 `/api/chat`；如果必须跨域名请求，确认服务端返回了精确的 `Access-Control-Allow-Origin: https://<你的文档域名>` 并放行了 `OPTIONS` 预检与 `Content-Type` 头。

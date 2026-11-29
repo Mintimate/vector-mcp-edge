@@ -6,7 +6,7 @@
 - `CNB_KNOWLEDGE_BASE_URL`
 - `CNB_KNOWLEDGE_BASE_TOKEN`
 
-## 向量化与查询链路
+## 查询链路
 
 ```mermaid
 flowchart LR
@@ -23,7 +23,7 @@ flowchart LR
     style Result fill:#e8f5e9,stroke:#2e7d32
 ```
 
-## 第一步：配置 `.cnb.yml` 知识库流水线
+## 1. 配置流水线
 
 按仓库的实际默认分支（示例为 `main`）和文档目录配置 `knowledge:update`。
 
@@ -45,7 +45,7 @@ main:
             issueSyncEnabled: false
 ```
 
-### 常用参数说明
+### 参数说明
 
 | 参数 | 作用 | 注意事项 |
 | --- | --- | --- |
@@ -59,7 +59,7 @@ main:
 
 ![CNB 仓库出现知识库按钮](./assets/cnb-knowledge-base-button.webp)
 
-## 第二步：创建只读访问令牌（`CNB_TOKEN`）
+## 2. 创建令牌
 
 外部服务端（EdgeOne Makers 或自有后端）调用知识库 API 时需要携带访问令牌。
 
@@ -89,7 +89,7 @@ curl -fsS --get "https://api.cnb.cool/${REPO_SLUG}/-/knowledge/base/query" \
   --data-urlencode 'top_k=5'
 ```
 
-### 预期响应示例
+### 预期响应
 
 正常情况下，API 会返回一个 JSON 数组，按相关性分数 `score` 降序排列：
 
@@ -108,7 +108,7 @@ curl -fsS --get "https://api.cnb.cool/${REPO_SLUG}/-/knowledge/base/query" \
 ]
 ```
 
-### 验收检查与常见报错
+### 常见问题
 
 | 现象 | 判断与处理 |
 | --- | --- |
@@ -120,7 +120,7 @@ curl -fsS --get "https://api.cnb.cool/${REPO_SLUG}/-/knowledge/base/query" \
 
 ---
 
-## 下一步：记录凭据并选择接入路线
+## 下一步
 
 记下你刚验证通过的两个服务端环境变量值（**切勿提交到 Git 仓库，也不要暴露到前端浏览器**）：
 

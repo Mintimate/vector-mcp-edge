@@ -4,7 +4,7 @@
 
 > **如果你已经有一个 VitePress / Docusaurus 文档站**，不需要克隆本仓库，可以直接前往 [1. 托管文档到 CNB](./deploy-cnb)，或者用 [AI Skills 自动接入](./skills-setup)。
 
-## 本地运行路线图
+## 运行路线
 
 ```mermaid
 flowchart LR
@@ -28,7 +28,7 @@ flowchart LR
 - **仅看静态页面**：无需任何账号或密钥
 - **完整联调“问 AI”与 `/mcp`**：需要一个已向量化的 CNB 知识库凭据，以及可用的 EdgeOne Makers 项目与模型网关密钥
 
-## 第一步：克隆仓库并预览静态文档
+## 1. 克隆并预览
 
 ```bash
 git clone https://cnb.cool/shenzhen/lecturer/vector-mcp-edge.git
@@ -43,7 +43,7 @@ npm run dev
 `npm run dev` 只启动了 VitePress 静态开发服务器，**不包含** `agents/`（`/chat`、`/stop`）和 `cloud-functions/`（`/mcp`、`/api/v1/health`）。要联调问答与 MCP，必须通过下面的 Makers 本地代理启动。
 :::
 
-## 第二步：配置本地环境变量 `.env`
+## 2. 配置 .env
 
 复制环境变量模板并填入真实值：
 
@@ -70,7 +70,7 @@ VITE_AI_WELCOME_MESSAGE=
 
 > 还没有 CNB 知识库？先花 5 分钟完成 [1. 托管文档到 CNB](./deploy-cnb) 和 [2. 向量化配置与检索验证](./knowledge-base)，再回来填这两个变量。
 
-## 第三步：关联 Makers 项目并启动全栈本地代理
+## 3. 启动本地代理
 
 ```bash
 # 关联你在 EdgeOne Makers 上的项目（首次需要登录授权）
@@ -85,18 +85,18 @@ npm run dev:makers -- --skip-env-sync --skip-ai-gateway-sync
 - `PAGES_SOURCE=skills`：用于适配本仓库 `package.json` 封装的 `edgeone` CLI 非交互运行模式，普通开发直接按上述命令执行即可。
 :::
 
-## 第四步：验证 3 条本地链路
+## 4. 验证链路
 
 启动后，代理默认监听 `http://127.0.0.1:8088`（以 CLI 实际输出为准）。
 
-### 1. 网页端“问 AI”验证
+### 网页端问答
 在浏览器打开 `http://127.0.0.1:8088`，点击导航栏右上角 **问 AI**，输入一个文档里有的问题（例如：`如何给 VitePress 文档配置 CNB 知识库？`）。
 
 **预期效果**：
 - 顶部折叠状态栏依次展示“正在分析问题” → 调用 `query_knowledge_base` → “已找到 N 条文档片段”
 - 流式输出 Markdown 回答，且包含可点击的文档来源链接
 
-### 2. 终端验证 Cloud Function 健康检查与 MCP
+### 健康检查与 MCP
 
 ```bash
 # 健康检查，预期返回 {"status":"ok","message":"MCP service is running"}
@@ -106,7 +106,7 @@ curl -fsS http://127.0.0.1:8088/api/v1/health
 curl -fsS http://127.0.0.1:8088/mcp
 ```
 
-### 3. 终端验证 `/chat` SSE 流式接口
+### 流式问答接口
 
 ```bash
 curl -N http://127.0.0.1:8088/chat \
@@ -117,7 +117,7 @@ curl -N http://127.0.0.1:8088/chat \
 
 预期会依次收到 `thinking`、`tool_call`、`tool_result`、`ai_response`、`usage` 事件，最后以 `data: [DONE]` 结束。
 
-## 改造成你自己的文档站（清单）
+## 改造清单
 
 本地跑通后，如果想直接基于本模板改成自己的项目，只需按清单替换 5 处内容：
 

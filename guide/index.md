@@ -6,7 +6,7 @@
 
 ![你将搭建出来的整体链路](./assets/what-you-get.webp)
 
-## 1 分钟选对你的搭建路线
+## 路线选择
 
 ```mermaid
 flowchart TD
@@ -31,7 +31,7 @@ flowchart TD
     style RouteB fill:#e1f5fe,stroke:#0288d1,stroke-width:2px
 ```
 
-### 路线对比与入口
+### 路线对比
 
 | 路线 | 适合谁 | 你将获得 | 推荐入口 |
 | --- | --- | --- | --- |
@@ -44,7 +44,7 @@ flowchart TD
 你可以直接点击本站右上角的 **问 AI** 体验网页流式问答与来源引用，或前往 [本站 MCP 端点（Live Demo）](../features/mcp-endpoint) 在 Cursor / Cherry Studio 里直连体验。
 :::
 
-## 整体工作原理
+## 工作原理
 
 所有路线共享同一套 **CNB 向量知识底座**，差异仅在右侧的“问答服务托管层”：
 
@@ -79,7 +79,7 @@ flowchart LR
     style Step2B fill:#e1f5fe,stroke:#0277bd
 ```
 
-## 开始前准备清单
+## 准备清单
 
 动手前确认以下前置条件已备齐，避免做到一半卡住：
 
@@ -90,7 +90,7 @@ flowchart LR
 | **EdgeOne Makers 账号** | 路线 A | 前往 [EdgeOne Makers](https://pages.edgeone.ai/) 开通，用于部署站点、Agent 与 `/mcp` |
 | **OpenAI 兼容模型接口** | 路线 B（及路线 A 本地自配） | 路线 A 线上可直接使用 Makers AI Gateway；路线 B 或本地自配需要 `BASE_URL`、`API_KEY` 与模型 ID |
 
-## 推荐阅读顺序
+## 阅读顺序
 
 1. **想偷懒让 AI 帮你改**：直接看 [用 AI Skills 自动接入](./skills-setup)。
 2. **想先克隆本仓库体验**：看 [快速开始：跑通本模板](./getting-started)。

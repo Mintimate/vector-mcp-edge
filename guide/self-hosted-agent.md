@@ -4,7 +4,7 @@
 
 **前置条件**：已完成 [2. 向量化配置与检索验证](./knowledge-base)，手头已有可用的 `CNB_KNOWLEDGE_BASE_URL`、`CNB_KNOWLEDGE_BASE_TOKEN` 以及一个 OpenAI 兼容模型接口。
 
-## 自有后端接入架构
+## 接入架构
 
 ```mermaid
 flowchart LR
@@ -33,9 +33,9 @@ flowchart LR
 | `AI_GATEWAY_API_KEY` | ✅ | 模型访问密钥 |
 | `AI_GATEWAY_MODEL` | ✅ | 该网关支持的模型 ID |
 
-## 选择服务端落地方式
+## 服务端实现
 
-### 方式一：在已有后端或 Agent 中增加 CNB 检索（任意语言）
+### 方式一：接入已有后端
 
 如果你的团队已有 Go / Python / Java / Node.js 后端或现成 Agent，按下面 4 个步骤直接融入现有链路即可：
 
@@ -46,7 +46,7 @@ flowchart LR
 
 ---
 
-### 方式二：用 Node.js 跑一个零依赖最小问答服务（开箱即用）
+### 方式二：Node 服务
 
 如果你的文档站目前是纯静态页面、没有现成后端，可以直接复用本仓库现成的无外部依赖处理器 [`skills/cnb-rag-backend/assets/chat-handler.mjs`](https://cnb.cool/shenzhen/lecturer/vector-mcp-edge/-/blob/main/skills/cnb-rag-backend/assets/chat-handler.mjs)（内置请求体大小校验、超时控制、取消信号透传、安全 URL 过滤和去重来源列表）。
 
@@ -128,7 +128,7 @@ curl -fsS http://127.0.0.1:3000/api/chat \
 
 确认 `answer` 符合文档事实，且 `sources` 中的 `url` 能在浏览器中正常打开。
 
-## 生产部署与跨域建议
+## 部署与跨域
 
 上线后，让浏览器访问自有后端有两种常见方式：
 
