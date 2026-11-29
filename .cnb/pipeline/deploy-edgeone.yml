@@ -13,4 +13,4 @@ $:
           script: npm ci
         - name: "部署流程"
           script:
-            - PAGES_SOURCE=skills npx --no-install edgeone makers deploy --platform skill-unknown -n vector-mcp-edge -t "$EO_SECRET"
+            - PAGES_SOURCE=skills npx --no-install edgeone makers deploy --platform skill-unknown --skip-ai-gateway-sync -n vector-mcp-edge -t "$EO_SECRET"
