@@ -1,312 +1,785 @@
 <template>
   <div class="ai-chat-container">
-    <!-- AI按钮 -->
-    <button class="ai-chat-button" @click="lazyToggleChat" :class="{ 'active': isOpen }" title="AI Assistant">
-      <svg t="1754120888533" class="icon" viewBox="0 0 1024 1024" version="1.1" xmlns="http://www.w3.org/2000/svg"
-        p-id="4656" width="20" height="20">
-        <path d="M0 0h1024v1024H0z" fill="#D4D4D4" fill-opacity="0" p-id="4657"></path>
-        <path d="M387.657143 394.971429l-65.828572 160.914285h124.342858l-58.514286-160.914285z" fill="currentColor"
-          p-id="4658"></path>
-        <path
-          d="M658.285714 0H365.714286C160.914286 0 0 160.914286 0 365.714286v292.571428c0 204.8 160.914286 365.714286 365.714286 365.714286h292.571428c204.8 0 365.714286-160.914286 365.714286-365.714286V365.714286c0-204.8-160.914286-365.714286-365.714286-365.714286zM497.371429 694.857143l-29.257143-87.771429H307.2l-36.571429 87.771429h-58.514285l138.971428-365.714286h65.828572l138.971428 365.714286h-58.514285z m153.6 0h-58.514286v-365.714286h51.2v365.714286z m124.342857 0h-51.2v-365.714286h51.2v365.714286z"
-          fill="currentColor" p-id="4659"></path>
-      </svg>
+    <button
+      ref="launcher"
+      type="button"
+      class="ai-chat-button"
+      :class="{ active: isOpen }"
+      aria-label="打开文档助手"
+      aria-haspopup="dialog"
+      :aria-expanded="isOpen"
+      aria-controls="docs-chat"
+      @click="isOpen ? closeChat() : openChat()"
+    >
+      <PixelMascotIcon class="mascot-icon" :size="20" />
+      <span>问 AI</span>
     </button>
 
-    <!-- 聊天窗口 -->
-    <div v-if="isOpen" class="ai-chat-window" ref="chatWindowRef" :style="windowStyle">
-      <!-- 调整大小手柄 -->
-      <div class="resize-handle" @mousedown.prevent="startResize"></div>
+    <Teleport v-if="isMounted" to="body">
+      <Transition name="chat-fade">
+        <div
+          v-if="isOpen && (isExpanded || isMobile)"
+          class="ai-chat-backdrop"
+          aria-hidden="true"
+          @click="handleBackdropClick"
+        ></div>
+      </Transition>
 
-        <div class="ai-chat-header">
-          <h2 class="ai-header-title">
-            <svg t="1754120888533" class="icon" viewBox="0 0 1024 1024" version="1.1" xmlns="http://www.w3.org/2000/svg"
-              p-id="4656" width="20" height="20">
-              <path d="M0 0h1024v1024H0z" fill="#D4D4D4" fill-opacity="0" p-id="4657"></path>
-              <path d="M387.657143 394.971429l-65.828572 160.914285h124.342858l-58.514286-160.914285z"
-                fill="currentColor" p-id="4658"></path>
-              <path
-                d="M658.285714 0H365.714286C160.914286 0 0 160.914286 0 365.714286v292.571428c0 204.8 160.914286 365.714286 365.714286 365.714286h292.571428c204.8 0 365.714286-160.914286 365.714286-365.714286V365.714286c0-204.8-160.914286-365.714286-365.714286-365.714286zM497.371429 694.857143l-29.257143-87.771429H307.2l-36.571429 87.771429h-58.514285l138.971428-365.714286h65.828572l138.971428 365.714286h-58.514285z m153.6 0h-58.514286v-365.714286h51.2v365.714286z m124.342857 0h-51.2v-365.714286h51.2v365.714286z"
-                fill="currentColor" p-id="4659"></path>
-            </svg>
-            <span>AI 助手</span>
-          </h2>
-          <button class="close-button" @click="handleCloseChat">×</button>
-        </div>
+      <Transition :name="isExpanded ? 'chat-modal' : 'chat-drawer'">
+        <section
+          v-if="isOpen"
+          id="docs-chat"
+          ref="panelRef"
+          class="ai-chat-panel"
+          :class="{ 'is-expanded': isExpanded, 'is-resizing': isResizing }"
+          :style="panelStyle"
+          role="dialog"
+          :aria-modal="isModal"
+          aria-labelledby="docs-chat-title"
+          @keydown.esc.stop="handleEscape"
+        >
+          <!-- 抽屉左边缘拖拽调整宽度手柄 -->
+          <div
+            v-if="!isExpanded"
+            class="resize-handle"
+            role="separator"
+            aria-orientation="vertical"
+            aria-label="拖动调整对话窗口宽度，双击恢复默认宽度"
+            title="拖动调整宽度，双击恢复默认"
+            @pointerdown="startResize"
+            @pointermove="moveResize"
+            @pointerup="stopResize"
+            @pointercancel="stopResize"
+            @lostpointercapture="stopResize"
+            @dblclick="resetDrawerWidth"
+          >
+            <span class="resize-pill" aria-hidden="true"></span>
+          </div>
 
-        <div class="ai-chat-messages" ref="messagesContainer">
-          <div v-for="(message, index) in messages" :key="index" :class="['message', message.type]">
-            <div class="message-content">
-              <!-- 思考内容区域 -->
-              <div v-if="message.thinkContent" class="think-section">
-                <div class="think-header" @click="toggleThink(index)">
-                  <svg class="think-icon" :class="{ 'expanded': message.thinkExpanded }" width="12" height="12"
-                    viewBox="0 0 24 24" fill="currentColor">
-                    <path d="M8.59 16.59L13.17 12 8.59 7.41 10 6l6 6-6 6-1.41-1.41z" />
-                  </svg>
-                  <span class="think-label">AI思考过程</span>
-                  <span class="think-status">{{ message.thinkExpanded ? '收起' : '展开' }}</span>
+          <header class="ai-chat-header">
+            <div class="header-brand">
+              <div class="brand-badge" aria-hidden="true">
+                <PixelMascotIcon :size="28" />
+              </div>
+              <div class="header-titles">
+                <h2 id="docs-chat-title">文档助手</h2>
+                <p>EdgeOne Makers · CNB 知识库</p>
+              </div>
+            </div>
+
+            <div class="chat-actions">
+              <button
+                type="button"
+                class="icon-btn"
+                title="新对话"
+                aria-label="开启新对话"
+                :disabled="!messages.length && !inputMessage.trim()"
+                @click="startNewConversation"
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 20h9" />
+                  <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" />
+                </svg>
+              </button>
+
+              <button
+                type="button"
+                class="icon-btn expand-btn"
+                :title="isExpanded ? '切换为右侧抽屉' : '居中宽屏展开'"
+                :aria-label="isExpanded ? '切换为右侧抽屉' : '居中宽屏展开'"
+                :aria-pressed="isExpanded"
+                @click="toggleExpand"
+              >
+                <svg v-if="!isExpanded" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="15 3 21 3 21 9" />
+                  <polyline points="9 21 3 21 3 15" />
+                  <line x1="21" y1="3" x2="14" y2="10" />
+                  <line x1="3" y1="21" x2="10" y2="14" />
+                </svg>
+                <svg v-else width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="4 14 10 14 10 20" />
+                  <polyline points="20 10 14 10 14 4" />
+                  <line x1="14" y1="10" x2="21" y2="3" />
+                  <line x1="3" y1="21" x2="10" y2="14" />
+                </svg>
+              </button>
+
+              <button
+                type="button"
+                class="icon-btn close-btn"
+                title="关闭 (Esc)"
+                aria-label="关闭文档助手"
+                @click="closeChat"
+              >
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round">
+                  <line x1="18" y1="6" x2="6" y2="18" />
+                  <line x1="6" y1="6" x2="18" y2="18" />
+                </svg>
+              </button>
+            </div>
+          </header>
+
+          <div class="ai-chat-body">
+            <div
+              ref="messagesContainer"
+              class="ai-chat-messages"
+              @scroll.passive="handleScroll"
+              @click="handleMessageClick"
+            >
+              <div v-if="!messages.length" class="chat-welcome">
+                <div class="welcome-orb" aria-hidden="true">
+                  <PixelMascotIcon :size="44" />
                 </div>
-                <div v-if="message.thinkExpanded" class="think-content" v-html="message.thinkHtml"></div>
+                <h3 class="welcome-title">有什么可以帮你？</h3>
+                <p class="welcome-desc">{{ welcomeMessage }}</p>
+                <div class="chat-suggestions" aria-label="示例问题">
+                  <button
+                    v-for="prompt in prompts"
+                    :key="prompt"
+                    type="button"
+                    class="suggestion-card"
+                    @click="sendMessage(prompt)"
+                  >
+                    <span class="suggestion-text">{{ prompt }}</span>
+                    <svg class="suggestion-arrow" aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <line x1="5" y1="12" x2="19" y2="12" />
+                      <polyline points="12 5 19 12 12 19" />
+                    </svg>
+                  </button>
+                </div>
               </div>
 
-              <!-- 回答内容区域 -->
-              <div class="answer-section">
-                <div class="message-text" v-html="message.html"></div>
-              </div>
+              <article
+                v-for="(message, index) in messages"
+                :key="index"
+                :class="['chat-message', message.role]"
+              >
+                <div v-if="message.role === 'user'" class="user-bubble">{{ message.text }}</div>
 
-              <div class="message-time">{{ formatTime(message.timestamp) }}</div>
+                <template v-else>
+                  <div class="assistant-header">
+                    <span class="assistant-avatar" aria-hidden="true">
+                      <PixelMascotIcon :size="18" />
+                    </span>
+                    <span class="message-author">文档助手</span>
+                  </div>
+
+                  <div v-if="message.steps.length" class="chat-trace" :class="{ 'is-open': message.traceOpen }">
+                    <button
+                      type="button"
+                      class="trace-toggle"
+                      :aria-expanded="message.traceOpen"
+                      @click="toggleTrace(message)"
+                    >
+                      <span class="trace-indicator" aria-hidden="true">
+                        <span v-if="message.status === 'streaming'" class="activity-dot"></span>
+                        <svg
+                          v-else-if="hasTraceError(message)"
+                          class="trace-icon-warn"
+                          width="13"
+                          height="13"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="2.2"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                        >
+                          <circle cx="12" cy="12" r="9" />
+                          <line x1="12" y1="8" x2="12" y2="12" />
+                          <line x1="12" y1="16" x2="12.01" y2="16" />
+                        </svg>
+                        <svg
+                          v-else
+                          class="trace-icon-ok"
+                          width="13"
+                          height="13"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="2.4"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                        >
+                          <polyline points="20 6 9 17 4 12" />
+                        </svg>
+                      </span>
+                      <span class="trace-summary">{{ traceLabel(message) }}</span>
+                      <svg class="trace-chevron" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="6 9 12 15 18 9" />
+                      </svg>
+                    </button>
+
+                    <div v-show="message.traceOpen" class="trace-panel">
+                      <ul class="trace-timeline">
+                        <li v-for="(step, stepIndex) in message.steps" :key="stepIndex" class="trace-step">
+                          <span class="step-dot" :class="step.status || 'done'" aria-hidden="true"></span>
+                          <span class="step-label">{{ step.label }}</span>
+                          <span v-if="step.detail" class="step-detail" :class="step.status">{{ step.detail }}</span>
+                        </li>
+                      </ul>
+                    </div>
+                  </div>
+
+                  <div v-else-if="message.status === 'streaming'" class="connecting-indicator" role="status">
+                    <span class="typing-dots" aria-hidden="true">
+                      <span></span><span></span><span></span>
+                    </span>
+                    <span>正在连接 Agent…</span>
+                  </div>
+
+                  <div
+                    v-if="message.text"
+                    class="message-text vp-raw"
+                    v-html="convertToHtml(message.text)"
+                  ></div>
+
+                  <p v-if="message.status === 'stopped'" class="message-status" role="status">
+                    已停止生成
+                  </p>
+
+                  <div
+                    v-if="formatMessageMetrics(message)"
+                    class="message-metrics"
+                    :title="formatMessageMetrics(message).tooltip"
+                  >
+                    <span v-if="formatMessageMetrics(message).speed" class="metric-item metric-speed">
+                      <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
+                      </svg>
+                      {{ formatMessageMetrics(message).speed }}
+                    </span>
+                    <span v-if="formatMessageMetrics(message).tokens" class="metric-item">
+                      {{ formatMessageMetrics(message).tokens }}
+                    </span>
+                    <span v-if="formatMessageMetrics(message).duration" class="metric-item">
+                      {{ formatMessageMetrics(message).duration }}
+                    </span>
+                  </div>
+
+                  <div v-if="message.error" class="message-error" role="status">
+                    <p>{{ message.error }}</p>
+                    <button
+                      type="button"
+                      class="retry-btn"
+                      :disabled="isLoading || isStopping"
+                      @click="sendMessage(message.prompt)"
+                    >
+                      重试
+                    </button>
+                  </div>
+                </template>
+              </article>
             </div>
+
+            <Transition name="chat-fade">
+              <button
+                v-if="showScrollBottom"
+                type="button"
+                class="scroll-bottom-btn"
+                title="回到底部"
+                aria-label="滚动到最新消息"
+                @click="scrollToBottom(true)"
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                  <line x1="12" y1="5" x2="12" y2="19" />
+                  <polyline points="19 12 12 19 5 12" />
+                </svg>
+              </button>
+            </Transition>
           </div>
 
-          <!-- 工具调用状态展示 -->
-          <div v-if="toolCallStatus" class="message ai">
-            <div class="message-content">
-              <div class="tool-call-status">
-                <div class="tool-call-step" v-for="(step, idx) in toolCallSteps" :key="idx" :class="{ 'completed': step.completed, 'active': step.active }">
-                  <svg v-if="step.completed" class="tool-step-icon completed" width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
-                    <path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/>
-                  </svg>
-                  <svg v-else-if="step.active" class="tool-step-icon active spinning" width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
-                    <path d="M12 4V1L8 5l4 4V6c3.31 0 6 2.69 6 6 0 1.01-.25 1.97-.7 2.8l1.46 1.46C19.54 15.03 20 13.57 20 12c0-4.42-3.58-8-8-8zm0 14c-3.31 0-6-2.69-6-6 0-1.01.25-1.97.7-2.8L5.24 7.74C4.46 8.97 4 10.43 4 12c0 4.42 3.58 8 8 8v3l4-4-4-4v3z"/>
-                  </svg>
-                  <svg v-else class="tool-step-icon pending" width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
-                    <circle cx="12" cy="12" r="4" opacity="0.3"/>
-                  </svg>
-                  <span class="tool-step-text">{{ step.text }}</span>
+          <form class="ai-chat-footer" @submit.prevent="sendMessage(inputMessage)">
+            <div class="composer-card">
+              <textarea
+                ref="textareaRef"
+                v-model="inputMessage"
+                aria-label="输入问题"
+                placeholder="问问 CNB 知识库或 Makers Agent…"
+                maxlength="12000"
+                rows="1"
+                @input="resizeTextarea"
+                @keydown="handleComposerKey"
+              ></textarea>
+
+              <div class="composer-toolbar">
+                <span class="composer-hint">Enter 发送 · Shift + Enter 换行</span>
+
+                <div class="composer-right">
+                  <div
+                    v-if="sessionMetrics"
+                    class="composer-metrics"
+                    :title="sessionMetrics.tooltip"
+                  >
+                    <span v-if="sessionMetrics.speed" class="composer-metric-speed">
+                      <svg aria-hidden="true" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                        <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
+                      </svg>
+                      {{ sessionMetrics.speed }}
+                    </span>
+                    <span v-if="sessionMetrics.totalTokens" class="composer-metric-tokens">
+                      {{ sessionMetrics.totalTokens }}
+                    </span>
+                    <span v-else-if="sessionMetrics.duration" class="composer-metric-tokens">
+                      {{ sessionMetrics.duration }}
+                    </span>
+                  </div>
+
+                  <button
+                    v-if="isLoading || isStopping"
+                    type="button"
+                    class="action-submit stop-submit"
+                    :disabled="isStopping"
+                    :title="isStopping ? '停止中…' : '停止生成'"
+                    aria-label="停止生成"
+                    @click="stopAgent"
+                  >
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                      <rect x="5" y="5" width="14" height="14" rx="3" />
+                    </svg>
+                  </button>
+
+                  <button
+                    v-else
+                    type="submit"
+                    class="action-submit"
+                    :disabled="!inputMessage.trim()"
+                    title="发送"
+                    aria-label="发送问题"
+                  >
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <line x1="12" y1="19" x2="12" y2="5" />
+                      <polyline points="5 12 12 5 19 12" />
+                    </svg>
+                  </button>
                 </div>
               </div>
             </div>
-          </div>
-
-          <div v-if="isLoading && !toolCallStatus" class="message ai">
-            <div class="message-content">
-              <div class="typing-indicator">
-                <span></span>
-                <span></span>
-                <span></span>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div class="ai-chat-input">
-          <div class="input-container">
-            <textarea 
-              v-model="inputMessage" 
-              @keydown="onKeydown" 
-              placeholder="请输入您关于 VitePress MCP 搭建的问题..." 
-              rows="1"
-              ref="textareaRef">
-            </textarea>
-            <button id="rag-send" @click="handleComposerAction" :disabled="!isLoading && !inputMessage.trim()" class="send-button" :title="isLoading ? '停止生成' : '发送'">
-              <svg v-if="isLoading" width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
-                <rect x="5" y="5" width="14" height="14" rx="1" />
-              </svg>
-              <svg v-else width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
-                <path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z" />
-              </svg>
-            </button>
-          </div>
-        </div>
-      </div>
+          </form>
+        </section>
+      </Transition>
+    </Teleport>
   </div>
 </template>
 
 <script setup>
-import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
+import { useRouter } from 'vitepress'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import PixelMascotIcon from './PixelMascotIcon.vue'
+import { useAgent } from './composables/useAgent'
 import { useChat } from './composables/useChat'
 import { useMarkdown } from './composables/useMarkdown'
-import { useAgent } from './composables/useAgent'
 
-/**
- * EdgeOne Makers 托管 Agent 聊天组件
-*/
-
-// Props
-const props = defineProps({
+defineProps({
   welcomeMessage: {
     type: String,
-    default: '您好！我是 AI 助手，可以帮你解答 VitePress MCP 智能检索相关的问题。'
+    default: '试着问一个部署或检索问题。助手会查询项目文档，并在回答中附上相关链接。'
   }
 })
 
-// ==================== 初始化 Composables ====================
+const prompts = [
+  'CNB 知识库怎么配置？',
+  '如何部署 Makers Agent？',
+  '外部客户端怎么接入 MCP？'
+]
+
+const router = useRouter()
+const isMounted = ref(false)
+const isMobile = ref(false)
+const panelRef = ref(null)
+const inputMessage = ref('')
+const isLoading = ref(false)
 
 const { convertToHtml } = useMarkdown()
-
+const { streamMessage, stopAgent, resetConversation, isStopping } = useAgent()
 const {
   isOpen,
-  inputMessage,
+  isExpanded,
+  isResizing,
+  drawerWidth,
+  showScrollBottom,
   messages,
-  isLoading,
   messagesContainer,
   textareaRef,
+  launcher,
+  handleScroll,
   scrollToBottom,
-  smartScrollToBottom,
-  toggleThink,
-  addWelcomeMessage,
-  addUserMessage,
-  addAiMessagePlaceholder,
-  toggleChat,
+  updateScroll,
+  resizeTextarea,
+  openChat,
   closeChat,
-  cleanup,
-  handleKeydown,
-  formatTime
-} = useChat(convertToHtml)
+  toggleExpand,
+  startResize,
+  moveResize,
+  stopResize,
+  resetDrawerWidth
+} = useChat()
 
-const {
-  toolCallStatus,
-  toolCallSteps,
-  streamMessage,
-  stopAgent,
-  resetAgentState
-} = useAgent(convertToHtml, smartScrollToBottom)
+const panelStyle = computed(() => (
+  isExpanded.value ? undefined : { '--drawer-width': `${drawerWidth.value}px` }
+))
+const isModal = computed(() => isOpen.value && (isExpanded.value || isMobile.value))
 
-// ==================== 窗口拖拽调整大小 ====================
-const chatWindowRef = ref(null)
-const windowWidth = ref(null)
-const windowHeight = ref(null)
-
-const windowStyle = computed(() => {
-  const style = {}
-  if (windowWidth.value) style['--chat-width'] = `${windowWidth.value}px`
-  if (windowHeight.value) style['--chat-height'] = `${windowHeight.value}px`
-  return style
+watch(isModal, (modal, _, onCleanup) => {
+  if (!modal) return
+  const app = document.getElementById('app')
+  const previousInert = app?.inert
+  const style = document.documentElement.style
+  const previousOverflow = style.overflow
+  if (app) app.inert = true
+  style.overflow = 'hidden'
+  onCleanup(() => {
+    if (app) app.inert = previousInert
+    style.overflow = previousOverflow
+  })
 })
 
-let isResizing = false
-let startX = 0
-let startY = 0
-let startWidth = 0
-let startHeight = 0
+function hasTraceError(message) {
+  return message.status === 'stopped' || message.status === 'error' ||
+    message.steps.some(step => step.status === 'error' || step.status === 'interrupted')
+}
 
-const startResize = (e) => {
-  isResizing = true
-  startX = e.clientX
-  startY = e.clientY
-  
-  if (chatWindowRef.value) {
-    const rect = chatWindowRef.value.getBoundingClientRect()
-    startWidth = rect.width
-    startHeight = rect.height
-  } else {
-    startWidth = windowWidth.value || 620
-    startHeight = windowHeight.value || 600
+function traceLabel(message) {
+  if (message.status === 'streaming') {
+    if (message.text) return '正在生成回答…'
+    const active = message.steps.findLast(step => step.status === 'active')
+    return active ? `${active.label}…` : '正在思考与整理…'
   }
-  
-  document.addEventListener('mousemove', handleResize)
-  document.addEventListener('mouseup', stopResize)
-  document.body.style.userSelect = 'none'
+  if (message.status === 'stopped') return '已停止处理'
+  if (message.status === 'error') return '处理失败'
+  const toolStep = message.steps.findLast(step => step.detail)
+  if (toolStep) return `${toolStep.label} · ${toolStep.detail}`
+  return `已完成处理（${message.steps.length} 步）`
 }
 
-const handleResize = (e) => {
-  if (!isResizing) return
-  
-  const deltaX = startX - e.clientX
-  const deltaY = e.clientY - startY
-  
-  const newWidth = Math.max(320, startWidth + deltaX)
-  const newHeight = Math.max(400, startHeight + deltaY)
-  
-  const maxWidth = typeof window !== 'undefined' ? window.innerWidth - 40 : 1920
-  const maxHeight = typeof window !== 'undefined' ? window.innerHeight - 100 : 1080
-  
-  windowWidth.value = Math.min(newWidth, maxWidth)
-  windowHeight.value = Math.min(newHeight, maxHeight)
+function toggleTrace(message) {
+  message.traceOpen = !message.traceOpen
+  message.traceToggled = true
 }
 
-const stopResize = () => {
-  isResizing = false
-  document.removeEventListener('mousemove', handleResize)
-  document.removeEventListener('mouseup', stopResize)
-  document.body.style.userSelect = ''
+const numberFormatter = new Intl.NumberFormat('en-US')
+
+function formatCount(value) {
+  return numberFormatter.format(Math.round(value))
 }
 
-// ==================== 事件处理 ====================
+function formatSpeedValue(tokPerSec) {
+  if (!Number.isFinite(tokPerSec) || tokPerSec <= 0) return ''
+  return tokPerSec >= 100 ? `${Math.round(tokPerSec)} tok/s` : `${tokPerSec.toFixed(1)} tok/s`
+}
 
-// 关闭聊天窗口
-const handleCloseChat = () => {
+function formatDurationValue(seconds) {
+  if (!Number.isFinite(seconds) || seconds <= 0) return ''
+  return seconds < 10 ? `${seconds.toFixed(1)}s` : `${Math.round(seconds)}s`
+}
+
+function computeMessageStats(message) {
+  const m = message.metrics
+  if (!m || message.status === 'streaming') return null
+  if (!m.totalTokens && !message.text) return null
+
+  const endTime = m.finishedAt ?? m.lastTokenAt
+  const durationSec = endTime && m.startedAt ? Math.max((endTime - m.startedAt) / 1000, 0.05) : 0
+  const ttftSec = m.firstTokenAt && m.startedAt ? Math.max((m.firstTokenAt - m.startedAt) / 1000, 0) : null
+
+  let speedNum = 0
+  if (m.outputTokens > 0) {
+    const streamWindowMs = m.chunks >= 2 && m.lastTokenAt && m.firstTokenAt ? (m.lastTokenAt - m.firstTokenAt) : 0
+    if (streamWindowMs >= 120) {
+      speedNum = m.outputTokens / (streamWindowMs / 1000)
+    } else if (durationSec >= 0.1) {
+      speedNum = m.outputTokens / durationSec
+    }
+  }
+
+  return {
+    speedNum,
+    durationSec,
+    ttftSec,
+    inputTokens: m.inputTokens || 0,
+    outputTokens: m.outputTokens || 0,
+    totalTokens: m.totalTokens || 0
+  }
+}
+
+function formatMessageMetrics(message) {
+  const stats = computeMessageStats(message)
+  if (!stats) return null
+
+  const speed = formatSpeedValue(stats.speedNum)
+  const duration = formatDurationValue(stats.durationSec)
+  const hasTokens = stats.totalTokens > 0
+  const tokens = hasTokens
+    ? `${formatCount(stats.totalTokens)} tokens (↑${formatCount(stats.inputTokens)} ↓${formatCount(stats.outputTokens)})`
+    : ''
+
+  if (!speed && !tokens && !duration) return null
+
+  const tooltipParts = []
+  if (speed) tooltipParts.push(`输出速度 ${speed}`)
+  if (hasTokens) {
+    tooltipParts.push(`输入 ${formatCount(stats.inputTokens)} / 输出 ${formatCount(stats.outputTokens)} / 合计 ${formatCount(stats.totalTokens)} tokens`)
+  }
+  if (stats.ttftSec != null) tooltipParts.push(`首字 ${formatDurationValue(stats.ttftSec)}`)
+  if (duration) tooltipParts.push(`总耗时 ${duration}`)
+
+  return {
+    speed,
+    tokens,
+    duration,
+    tooltip: tooltipParts.join(' · ')
+  }
+}
+
+const sessionMetrics = computed(() => {
+  let totalTokens = 0
+  let inputTokens = 0
+  let outputTokens = 0
+  let latestSpeed = 0
+  let latestDuration = 0
+  let turns = 0
+
+  for (const msg of messages.value) {
+    if (msg.role !== 'assistant') continue
+    const stats = computeMessageStats(msg)
+    if (!stats) continue
+    turns += 1
+    totalTokens += stats.totalTokens
+    inputTokens += stats.inputTokens
+    outputTokens += stats.outputTokens
+    if (stats.speedNum > 0) latestSpeed = stats.speedNum
+    if (stats.durationSec > 0) latestDuration = stats.durationSec
+  }
+
+  if (!turns) return null
+
+  const speed = formatSpeedValue(latestSpeed)
+  const duration = formatDurationValue(latestDuration)
+  const totalText = totalTokens > 0
+    ? (turns > 1 ? `累计 ${formatCount(totalTokens)} tok` : `${formatCount(totalTokens)} tok`)
+    : ''
+
+  if (!speed && !totalText && !duration) return null
+
+  const tooltipParts = [`本会话 ${turns} 轮回答`]
+  if (speed) tooltipParts.push(`最近速度 ${speed}`)
+  if (totalTokens > 0) {
+    tooltipParts.push(`累计输入 ${formatCount(inputTokens)} / 输出 ${formatCount(outputTokens)} / 总计 ${formatCount(totalTokens)} tokens`)
+  } else if (duration) {
+    tooltipParts.push(`最近耗时 ${duration}`)
+  }
+
+  return {
+    speed,
+    totalTokens: totalText,
+    duration,
+    tooltip: tooltipParts.join(' · ')
+  }
+})
+
+function toolLabel(name) {
+  return name === 'query_knowledge_base' ? '检索 CNB 知识库' : '调用 Agent 工具'
+}
+
+function applyEvent(message, event) {
+  switch (event.type) {
+    case 'thinking':
+      message.steps.push({ label: event.content || '正在分析问题', status: 'done' })
+      if (!message.traceToggled) message.traceOpen = true
+      break
+    case 'tool_call':
+      message.steps.push({ name: event.name, label: toolLabel(event.name), status: 'active' })
+      if (!message.traceToggled) message.traceOpen = true
+      break
+    case 'tool_result': {
+      const step = message.steps.findLast(item => item.name === event.name && item.status === 'active')
+      const result = { status: event.status || 'ok', detail: event.content }
+      if (step) Object.assign(step, result)
+      else message.steps.push({ label: toolLabel(event.name), ...result })
+      break
+    }
+    case 'ai_response':
+      if (typeof event.content === 'string') {
+        if (!message.text && !message.traceToggled) message.traceOpen = false
+        if (event.content) {
+          const now = performance.now()
+          if (message.metrics.firstTokenAt == null) message.metrics.firstTokenAt = now
+          message.metrics.lastTokenAt = now
+          message.metrics.chunks += 1
+        }
+        message.text += event.content
+      }
+      break
+    case 'usage': {
+      const input = Number(event.input_tokens ?? event.inputTokens) || 0
+      const output = Number(event.output_tokens ?? event.outputTokens) || 0
+      const total = Number(event.total_tokens ?? event.totalTokens) || (input + output)
+      if (total > 0 || input > 0 || output > 0) {
+        message.metrics.inputTokens = input
+        message.metrics.outputTokens = output
+        message.metrics.totalTokens = total || (input + output)
+      }
+      break
+    }
+    default:
+      return
+  }
+  updateScroll()
+}
+
+async function sendMessage(prompt) {
+  const text = prompt.trim()
+  if (!text || isLoading.value || isStopping.value) return
+  if (inputMessage.value.trim() === text) {
+    inputMessage.value = ''
+    nextTick(() => resizeTextarea())
+  }
+
+  isLoading.value = true
+  messages.value.push(
+    { role: 'user', text },
+    {
+      role: 'assistant',
+      prompt: text,
+      text: '',
+      steps: [],
+      status: 'streaming',
+      traceOpen: false,
+      traceToggled: false,
+      metrics: {
+        startedAt: performance.now(),
+        firstTokenAt: null,
+        lastTokenAt: null,
+        finishedAt: null,
+        chunks: 0,
+        inputTokens: 0,
+        outputTokens: 0,
+        totalTokens: 0
+      }
+    }
+  )
+  const message = messages.value.at(-1)
+  updateScroll(true)
+  nextTick(() => textareaRef.value?.focus({ preventScroll: true }))
+
+  try {
+    await streamMessage(text, event => applyEvent(message, event))
+    if (!message.text.trim()) throw new Error('Agent 没有生成回答，请重试。')
+    message.status = 'done'
+    if (!message.traceToggled) message.traceOpen = false
+  } catch (error) {
+    if (error.name === 'AbortError') {
+      message.status = 'stopped'
+    } else {
+      message.status = 'error'
+      message.error = message.text ? `已保留收到的部分回答。${error.message}` : error.message
+    }
+  } finally {
+    message.metrics.finishedAt = performance.now()
+    for (const step of message.steps) {
+      if (step.status === 'active') {
+        step.status = 'interrupted'
+        step.detail = '已中断'
+      }
+    }
+    isLoading.value = false
+    updateScroll()
+  }
+}
+
+function handleComposerKey(event) {
+  if (event.key !== 'Enter' || event.shiftKey || event.isComposing || event.keyCode === 229) return
+  event.preventDefault()
+  void sendMessage(inputMessage.value)
+}
+
+function handleEscape(event) {
+  if (event.isComposing || event.keyCode === 229) return
   closeChat()
 }
 
-const lazyToggleChat = () => {
-  toggleChat()
-}
-
-// 键盘事件桥接
-const onKeydown = (event) => {
-  handleKeydown(event, sendMessage)
-}
-
-// 点击窗口外部关闭聊天窗口
-const handleClickOutside = (event) => {
-  if (isOpen.value && !event.target.closest('.ai-chat-container')) {
-    handleCloseChat()
+function handleBackdropClick() {
+  if (isMobile.value) {
+    closeChat()
+  } else if (isExpanded.value) {
+    isExpanded.value = false
   }
 }
 
-// ==================== 核心发送逻辑 ====================
-
-const sendMessage = async () => {
-  if (!inputMessage.value.trim() || isLoading.value) return
-
-  const userMessage = inputMessage.value.trim()
-  inputMessage.value = ''
-
-  // 添加用户消息
-  addUserMessage(userMessage)
-
-  isLoading.value = true
-
-  // 添加 AI 消息占位符
-  const aiMessageIndex = addAiMessagePlaceholder()
-
-  // 用户主动发送消息，强制滚动到底部
-  nextTick(() => { scrollToBottom() })
-
-  try {
-    await streamMessage({
-      message: userMessage,
-      aiMessageIndex,
-      messages
-    })
-  } catch (error) {
-    if (error.name === 'AbortError') return
-    console.error('AI请求失败:', error)
-    resetAgentState()
-    const errorMessage = '抱歉，连接AI服务失败。请检查网络连接或稍后再试。'
-    messages.value[aiMessageIndex].text = errorMessage
-    messages.value[aiMessageIndex].html = convertToHtml(errorMessage)
-  } finally {
-    isLoading.value = false
-    resetAgentState()
-    nextTick(() => {
-      scrollToBottom()
-    })
-  }
-}
-
-const handleComposerAction = () => {
-  if (isLoading.value) {
-    stopAgent().finally(() => {
-      isLoading.value = false
-    })
+function handleMessageClick(event) {
+  if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
     return
   }
-  sendMessage()
+  const target = event.target
+  if (!(target instanceof Element)) return
+  const anchor = target.closest('a[data-spa-link="true"]')
+  if (!anchor) return
+
+  const internalPath = anchor.getAttribute('href')
+  if (!internalPath) return
+
+  event.preventDefault()
+  if (isExpanded.value) {
+    isExpanded.value = false
+  }
+  if (isMobile.value) {
+    closeChat()
+  }
+  void router.go(internalPath)
 }
 
-// ==================== 生命周期 ====================
+function startNewConversation() {
+  if (isLoading.value) void stopAgent()
+  resetConversation()
+  messages.value = []
+  inputMessage.value = ''
+  nextTick(() => {
+    resizeTextarea()
+    textareaRef.value?.focus()
+  })
+}
+
+let mobileQuery
+function syncMobile(event) {
+  isMobile.value = event.matches
+  if (isMobile.value) {
+    stopResize()
+    isExpanded.value = false
+  }
+}
+
+function onGlobalKeydown(event) {
+  if (!isOpen.value || event.defaultPrevented || event.isComposing || event.keyCode === 229) return
+  if (event.key === 'Escape') {
+    closeChat()
+    return
+  }
+  if (event.key !== 'Tab' || !isModal.value || !panelRef.value) return
+
+  const controls = Array.from(panelRef.value.querySelectorAll('button, textarea, a[href]'))
+    .filter(element => element.tabIndex >= 0 && !element.disabled && element.getClientRects().length)
+  const first = controls[0]
+  const last = controls.at(-1)
+  const active = document.activeElement
+  if (first && (!controls.includes(active) || active === (event.shiftKey ? first : last))) {
+    event.preventDefault()
+    const next = event.shiftKey ? last : first
+    next.focus()
+  }
+}
 
 onMounted(() => {
-  document.addEventListener('click', handleClickOutside)
-  addWelcomeMessage(props.welcomeMessage)
+  isMounted.value = true
+  mobileQuery = window.matchMedia('(max-width: 639px)')
+  isMobile.value = mobileQuery.matches
+  mobileQuery.addEventListener('change', syncMobile)
+  window.addEventListener('keydown', onGlobalKeydown)
 })
 
 onUnmounted(() => {
-  document.removeEventListener('click', handleClickOutside)
-  cleanup()
+  mobileQuery?.removeEventListener('change', syncMobile)
+  window.removeEventListener('keydown', onGlobalKeydown)
+  void stopAgent()
 })
 </script>
 
