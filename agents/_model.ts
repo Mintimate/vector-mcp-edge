@@ -26,11 +26,11 @@ export function getAgentEnv(source: Record<string, string | undefined> | undefin
   }
 
   return {
-    AI_GATEWAY_API_KEY: env.AI_GATEWAY_API_KEY!,
+    AI_GATEWAY_API_KEY: env.AI_GATEWAY_API_KEY!.trim(),
     AI_GATEWAY_BASE_URL: env.AI_GATEWAY_BASE_URL!.trim().replace(/\/chat\/completions\/?$/, ''),
-    AI_GATEWAY_MODEL: env.AI_GATEWAY_MODEL,
-    CNB_KNOWLEDGE_BASE_URL: knowledgeUrl!,
-    CNB_KNOWLEDGE_BASE_TOKEN: knowledgeToken!,
+    AI_GATEWAY_MODEL: env.AI_GATEWAY_MODEL?.trim(),
+    CNB_KNOWLEDGE_BASE_URL: knowledgeUrl!.trim(),
+    CNB_KNOWLEDGE_BASE_TOKEN: knowledgeToken!.trim(),
   };
 }
 
@@ -38,6 +38,21 @@ export function createGatewayModel(env: AgentEnv) {
   const client = new OpenAI({
     apiKey: env.AI_GATEWAY_API_KEY,
     baseURL: env.AI_GATEWAY_BASE_URL,
+    timeout: 60_000,
   });
-  return new OpenAIChatCompletionsModel(client, env.AI_GATEWAY_MODEL || DEFAULT_MODEL);
+  return new OpenAIChatCompletionsModel(client, resolveModelName(env));
+}
+
+function resolveModelName(env: AgentEnv): string {
+  return env.AI_GATEWAY_MODEL || DEFAULT_MODEL;
+}
+
+export function gatewayModelSettings(env: AgentEnv) {
+  const model = resolveModelName(env).toLowerCase();
+  const providerData = model.includes('deepseek')
+    ? { thinking: { type: 'disabled' } }
+    : model.includes('qwen')
+      ? { chat_template_kwargs: { enable_thinking: false } }
+      : undefined;
+  return { parallelToolCalls: false, providerData };
 }
