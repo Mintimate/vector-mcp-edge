@@ -20,7 +20,7 @@ flowchart TB
     end
 
     I["Cursor / Claude / VS Code"] <-->|MCP Streamable HTTP| E
-    J["网页 AI 助手"] -->|SSE + conversation id| F
+    J["网页 AI 助手"] -->|POST /chat + SSE| F
     E --> C
     F -->|query_knowledge_base| C
     F --> G
@@ -34,7 +34,7 @@ flowchart TB
 2. 外部 AI 工具通过 `/mcp` 调用路径级 Node Cloud Function 中的知识库工具。
 3. 网页组件调用 `/chat`，并在请求头携带 `makers-conversation-id`。
 4. Makers 将 AI Gateway、`context.store`、中止信号与观测能力注入 Agent 运行时。
-5. Agent 自主调用 `query_knowledge_base`，再将 `ai_response` 等 SSE 事件流式返回前端。
+5. Agent 按需调用 `query_knowledge_base`，有文档证据时随回答提供来源链接。前端通过 SSE 接收处理阶段、检索状态和答案。
 
 ## 职责边界
 

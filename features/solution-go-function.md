@@ -1,6 +1,6 @@
 # EdgeOne Makers：MCP + 托管 Agent
 
-> 当前推荐方案。EdgeOne Pages 已更名为 **EdgeOne Makers**，并支持直接托管 Agent。本项目因此从“Go Function 包办全部 AI 流程”升级为“Cloud Function 提供 MCP，Agent 提供网页问答”。
+同一个 EdgeOne Makers 项目提供 VitePress、MCP Cloud Function 和网页问答。托管 Agent 在回答时通过 CNB 知识库获取相关文档。
 
 ## 方案组成
 
@@ -18,7 +18,7 @@
 | 路由 | 运行时 | 说明 |
 |------|--------|------|
 | `/chat` | Makers Agent | SSE 多轮知识库问答，请求头必须带 `makers-conversation-id` |
-| `/stop` | Makers Agent | 中止运行；body 与当前 runtime 要求的请求头使用同一个 conversation ID |
+| `/stop` | Makers Agent | 中止运行，body 与请求头使用同一个会话 ID |
 | `/mcp` | Node Cloud Function | 面向 Cursor、Claude、VS Code 等客户端的 MCP 端点 |
 | `/api/v1/health` | Node Cloud Function | MCP 服务健康检查 |
 
@@ -36,7 +36,7 @@ sequenceDiagram
     Agent->>Store: openaiSession(conversation_id)
     Agent->>LLM: run(agent, message, stream=true)
     LLM->>Agent: tool call query_knowledge_base
-    Agent->>KB: semantic query
+    Agent->>KB: GET /knowledge/base/query
     KB-->>Agent: document chunks
     Agent->>LLM: tool result
     LLM-->>Agent: text deltas
@@ -58,7 +58,7 @@ CNB_KNOWLEDGE_BASE_URL=
 CNB_KNOWLEDGE_BASE_TOKEN=
 ```
 
-`AI_GATEWAY_API_KEY` 与 `AI_GATEWAY_BASE_URL` 由 Makers 部署流程自动配置；CNB URL 和 Token 属于业务变量，需要通过 `edgeone makers env set` 设置。
+Makers 可为线上 Agent 注入网关配置，CNB URL 和 Token 需要在 Makers 项目中设置。 [环境变量与本地联调](/guide/cloud-function#配置环境变量)
 
 ## 相比旧方案
 

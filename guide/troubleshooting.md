@@ -75,4 +75,4 @@
 
 ## 8. 停止生成无效
 
-确认 `/stop` 的 body 传入 `{ "conversation_id": "..." }`，并在 `makers-conversation-id` 请求头携带同一个 ID。EdgeOne CLI/runtime 1.6.8 会在缺少该请求头时，于 handler 之前返回 `AGENT_CONVERSATION_ID_REQUIRED`。
+确认 `/stop` 的 body 传入 `{ "conversation_id": "..." }`，并在 `makers-conversation-id` 请求头携带同一个 ID。客户端同时会关闭本地 SSE 读取。

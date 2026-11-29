@@ -1,105 +1,59 @@
 # 部署与验证
 
-## 推送代码触发部署
+## 配置 Makers 项目
+
+在 Makers 创建或关联项目。确认使用仓库根目录的 `edgeone.json`，并在 Makers 项目环境中填写 `CNB_KNOWLEDGE_BASE_URL` 与 `CNB_KNOWLEDGE_BASE_TOKEN`。国内或国际站点应使用对应工作空间的项目和部署令牌。 [Makers 与托管 Agent 配置](./cloud-function)
+
+### 通过 CNB 自动部署
+
+在 `.cnb/pipeline/deploy-edgeone.yml` 中，将 `imports` 替换为自己的 CNB 密钥仓库配置，提供 Makers 部署令牌 `EO_SECRET`，并将部署命令的 `-n` 参数换成自己的项目名。根目录的流水线还引用了项目作者的 GitHub 镜像同步配置，复用教程时可移除该引用或换成自己的镜像。
+
+推送到 `main` 后，CNB 会运行向量化和部署任务。首次发布时先确认两项任务都成功，再查询文档。 [CNB 密钥仓库](https://docs.cnb.cool/zh/repo/secret.html)
+
+### 手动部署
+
+在已关联的 Makers 项目目录运行：
 
 ```bash
-git add .
-git commit -m "feat: add MCP search with knowledge base"
-git push origin main
+npm ci
+npm run deploy:makers -- --platform skill-unknown
 ```
 
-推送后，CNB 流水线会自动执行：
+在 Makers CLI 输出中确认部署域名，再执行以下检查。 [Makers Agent 快速开始](https://pages.edgeone.ai/document/agents-quick-start)
 
-1. **向量化数据**：扫描所有 `.md` 文件，进行分块和向量化
-2. **构建并部署**：将 VitePress、路径级 Node Cloud Function 与托管 Agent 部署到 EdgeOne Makers
-
-::: tip 全自动流程
-你只需要 `git push`，知识库更新、站点构建、MCP 与 Agent 部署全部自动完成。
-:::
-
-## 验证 MCP Server
-
-部署完成后，你的 MCP Server 地址为：
-
-```
-https://<你的域名>/mcp
-```
-
-### 测试 GET（服务发现）
+## 验证 Cloud Function 和 MCP
 
 ```bash
-curl https://<你的域名>/mcp
+SITE='https://<你的域名>'
+curl -fsS "$SITE/api/v1/health"
+curl -fsS "$SITE/mcp"
+curl -fsS "$SITE/mcp" \
+  -H 'Content-Type: application/json' \
+  -H 'Accept: application/json, text/event-stream' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"query_knowledge_base","arguments":{"query":"如何快速开始","top_k":3}}}'
 ```
 
-预期返回：
+`GET /mcp` 会返回服务和工具信息，工具调用应返回相关文档片段。也可以在支持 Streamable HTTP 的 MCP 客户端连接 `$SITE/mcp`。 [本站 MCP 配置](../features/mcp-endpoint)
 
-```json
-{
-  "name": "my-docs-mcp",
-  "version": "1.0.0",
-  "protocolVersion": "2025-03-26",
-  "availableTools": [
-    { "name": "query_knowledge_base", "description": "Search the documentation..." }
-  ]
-}
-```
+## 验证网页 Agent
 
-### 测试工具调用
-
-```bash
-curl -X POST https://<你的域名>/mcp \
-  -H "Content-Type: application/json" \
-  -d '{
-    "jsonrpc": "2.0",
-    "id": 1,
-    "method": "tools/call",
-    "params": {
-      "name": "query_knowledge_base",
-      "arguments": { "query": "如何快速开始", "top_k": 3 }
-    }
-  }'
-```
-
-## 发布后建议检查项
-
-- MCP 地址是否可公网访问
-- `tools/list` 是否返回预期工具
-- 知识库查询结果是否覆盖最新文档
-- `/chat` 是否返回 `text/event-stream`
-- 同一 `makers-conversation-id` 的第二轮提问是否能继承上下文
-- `/stop` 是否能用相同的 body/header conversation ID 中止运行
-
-## 验证托管 Agent
+打开站点并点击 **问 AI**，或在终端运行：
 
 ```bash
 CONVERSATION_ID=$(uuidgen)
-curl -N https://<你的域名>/chat \
+curl -N "$SITE/chat" \
   -H 'Content-Type: application/json' \
   -H "makers-conversation-id: $CONVERSATION_ID" \
   -d '{"message":"这个项目的 MCP 如何部署？"}'
 ```
 
-响应应包含 `tool_call`、`tool_result`、`ai_response` 和最终的 `[DONE]`。当前模型支持并开启思考时，还应包含 `reasoning` 事件。
-
-停止运行：
+查找 `tool_call`、`tool_result`、`ai_response` 和最终的 `[DONE]`。在第二次请求中沿用同一个 ID，可验证回答是否继承前文。请求还在生成时，在另一终端发出停止请求：
 
 ```bash
-curl -X POST https://<你的域名>/stop \
+curl -fsS "$SITE/stop" \
   -H 'Content-Type: application/json' \
   -H "makers-conversation-id: $CONVERSATION_ID" \
   -d "{\"conversation_id\":\"$CONVERSATION_ID\"}"
 ```
 
-::: tip 本站即最佳示例
-本项目自身就内置了一个可用的 MCP 端点（`https://vector-mcp-edge.mintimate.cn/mcp`），提供了 4 个工具。你可以将其作为参考，查看 [本站 MCP 端点](/features/mcp-endpoint) 了解详情并用 `curl` 验证。
-:::
-
-## 相关文档
-
-进入维护与优化：
-
-- [常见问题 FAQ](./faq.md)
-- [故障排查](./troubleshooting.md)
-- [最佳实践](./best-practices.md)
-
-如果你想了解不同的集成方案，请查看顶部的 **功能/效果** 标签页。
+[网页端调用协议](./ai-assistant) · [故障排查](./troubleshooting)

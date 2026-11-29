@@ -19,7 +19,7 @@
 | `query_knowledge_base` | 语义搜索教程文档知识库 |
 | `get_project_info` | 获取项目概览（技术栈、功能特性） |
 | `get_quickstart` | 获取快速开始步骤指南 |
-| `get_solutions` | 获取两种方案（MCP / Go RAG）的对比介绍 |
+| `get_solutions` | 查看当前 Makers 架构和历史实现的对比 |
 
 ## 快速接入
 
@@ -108,7 +108,7 @@ Cherry Studio 的配置格式与其他客户端不同，请注意使用 `baseUrl
 | 参数 | 类型 | 必填 | 说明 |
 |------|------|------|------|
 | `query` | string | ✅ | 自然语言查询，支持中英文。例如：`如何配置 MCP Server` |
-| `keyword` | string | ❌ | 关键词过滤，多个关键词用英文分号分隔。例如：`EdgeOne;MCP;部署` |
+| `keyword` | string | ❌ | 附加到语义查询的术语，例如 `EdgeOne MCP 部署` |
 | `top_k` | number | ❌ | 返回结果的最大数量（默认 5，范围 1-10） |
 
 ### `get_project_info` / `get_quickstart` / `get_solutions`
@@ -138,11 +138,11 @@ curl -X POST https://vector-mcp-edge.mintimate.cn/mcp \
 
 ## 技术实现
 
-本 MCP 端点基于 [EdgeOne Makers 混合方案](./solution-go-function) 部署。路径级 Node Cloud Function 只负责 MCP Streamable HTTP 与知识库工具；模型推理和网页会话由独立的托管 Agent 负责。
+本 MCP 端点基于 [EdgeOne Makers 混合方案](./solution-go-function) 部署。路径级 Node Cloud Function 提供 MCP Streamable HTTP，托管 Agent 负责模型推理和网页会话。两个入口位于同一个 Makers 项目。
 
 ```mermaid
 flowchart TD
-    A[AI 客户端] -->|MCP 协议<br/>Streamable HTTP| B[EdgeOne Edge Function<br/>vector-mcp-edge.mintimate.cn/mcp]
+    A[AI 客户端] -->|MCP 协议<br/>Streamable HTTP| B[Node Cloud Function<br/>vector-mcp-edge.mintimate.cn/mcp]
     B -->|语义检索 API| C[CNB 知识库<br/>向量索引]
     C -->|返回匹配文档片段| B
     B -->|MCP 响应| A
