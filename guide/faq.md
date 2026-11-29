@@ -1,33 +1,33 @@
 # 常见问题 FAQ
 
-## MCP 与 Agent 在同一个项目中如何分工？
+## 1. 我的项目不是 VitePress（比如 Docusaurus / MkDocs），能用这套教程吗？
+可以。CNB 知识库直接索引仓库里的 Markdown / MDX 源文件，与文档框架无关。
+- 如果站点部署在 EdgeOne Makers：按 [A1](./cloud-function) 保留你原有的 `buildCommand` 与 `outputDirectory`，只追加 `agents/` 和 `cloud-functions/`，前端按 [A3 的接口约定](./ai-assistant#接口约定) 对接即可。
+- 如果站点托管在其他平台：直接走 **路线 B**（[B1 自有后端](./self-hosted-agent) → [B2 前端对接](./self-hosted-frontend)）。
 
-MCP 是外部客户端的检索入口，网页端通过 Agent 获得模型回答。两者部署在同一个 Makers 项目，共用 CNB 知识库。Agent 通过平台访问 AI Gateway 和会话 Store。
+## 2. 想省事，可以直接让 AI 编码助手帮我接入吗？
+可以。仓库内置了 7 个专项 Skill，只需一条命令全局安装后把现成 Prompt 交给 Claude Code / Cursor / Codex / Antigravity 即可。详见 [用 AI Skills 自动接入](./skills-setup)。
 
-## 文档站部署在其他平台时怎么接入？
+## 3. MCP 和托管 Agent 在同一个 Makers 项目里如何分工？
+- **Node Cloud Function（`/mcp`）**：面向 Cursor、VS Code、Claude Desktop 等外部 AI 工具，只负责标准 MCP 检索协议，不消耗你的模型网关额度。
+- **托管 Agent（`/chat`、`/stop`）**：面向文档站网页访客，通过 Makers AI Gateway 调用模型、通过 Makers Store 持久化多轮会话，并流式返回带来源的答案。
+- 两者共享同一份 CNB 知识库与 `lib/cnb-knowledge.mjs` 查询逻辑。
 
-站点可以继续用原有托管平台，文档源文件交给 CNB 建立索引。网页问答由原有服务端、Agent 或独立 HTTP 服务负责。 [自有后端教程](./self-hosted-agent)
+## 4. `CNB_KNOWLEDGE_BASE_TOKEN` 需要手动配置吗？
+需要。在 CNB 云原生开发或流水线内部会自动注入临时 `CNB_TOKEN`，但部署到 EdgeOne Makers 或自有后端的线上运行时无法自动获取，必须先在 [CNB 访问令牌](https://cnb.cool/profile/token) 创建具备 `repo-code:r` 只读权限的令牌，再填入服务端环境变量。
 
-## CNB Token 需要手动配置吗？
+## 5. `AI_GATEWAY_*` 变量必须手动上传吗？
+- **线上 Makers 环境**：在 `edgeone.json` 声明 `agents.framework` 后，Makers 平台可为托管 Agent 注入 AI Gateway 凭据；`AI_GATEWAY_MODEL` 留空时默认使用 `@makers/deepseek-v4-flash`（详见 [Makers Models 接入](https://pages.edgeone.ai/document/makers-models-integration)）。
+- **本地联调或第三方模型网关**：在本地 `.env` 或 Makers 控制台手动填入 `AI_GATEWAY_BASE_URL`、`AI_GATEWAY_API_KEY` 与 `AI_GATEWAY_MODEL`。
 
-完成索引后，把具备仓库读取权限的令牌注入 Makers Agent 或自有后端的服务端环境。VitePress 的 `VITE_` 变量用于公开到浏览器的配置，例如欢迎语。
+## 6. 为什么本地执行 `npm run dev` 后点“问 AI”没反应？
+`npm run dev` 只启动了 VitePress 静态开发服务器（5173 端口），不包含 `agents/` 和 `cloud-functions/` 路由。本地完整联调请先执行 `edgeone makers link`，再运行 `npm run dev:makers -- --skip-env-sync --skip-ai-gateway-sync` 并访问代理端口（默认 `http://127.0.0.1:8088`）。
 
-## `top_k` 设置多少合适？
+## 7. 多轮对话历史保存在哪里？
+路线 A 中，Makers Store 通过 `context.store.openaiSession(conversationId)` 自动持久化每段对话。网页前端为每次新对话生成 UUID 并通过 `makers-conversation-id` 请求头传递，刷新页面或点击 **新对话** 时生成新 ID，开启全新上下文。
 
-建议从 3 开始。召回不足时可增到 5。结果偏题时，试着缩小问题范围或加入相关术语。
-
-## 多轮历史保存在哪里？
-
-Makers Store 通过 `context.store.openaiSession(conversationId)` 管理消息。网页在当前对话中复用 ID，刷新页面或开始新对话时生成新 ID。
-
-## AI Gateway 变量需要手动上传吗？
-
-声明 Agent 框架后，Makers 可为线上运行时注入网关凭据。本地联调时在 `.env` 中填写可用的网关配置。`AI_GATEWAY_MODEL` 可留空以使用项目默认模型。 [Makers Models 接入](https://pages.edgeone.ai/document/makers-models-integration)
-
-## 如何判断检索质量是否变差？
-
-- 看同类问题命中率是否下降
-- 看返回片段是否更“偏题”
-- 看用户是否频繁重问同一问题
-
-可通过增加关键词约束、调整文档结构、优化工具描述来改进。
+## 8. `top_k` 设置多少合适？如何判断检索质量变差？
+建议从 `3`~`5` 起步。如果发现同类问题命中率下降、返回片段偏题或用户频繁追问同一基础问题，优先检查：
+1. 文档标题是否语义清晰、是否把过时归档页纳入了 `exclude`；
+2. 用 [验证检索](./knowledge-base#验证检索) 直接观察 `score` 和 `chunk` 内容；
+3. 按需微调 `agents/chat/_knowledge.ts` 的工具描述和检索词策略。

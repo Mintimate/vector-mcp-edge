@@ -1,8 +1,8 @@
 # Edge Function 实现 MCP Server（JS 版，已归档）
 
-> ⚠️ **本页介绍的是早期 JS 实现**。当前代码已重写为 `cloud-functions/mcp.js` 并与 Makers 托管 Agent 配合，保留本页仅供历史参考。
+> ⚠️ **本页介绍的是早期 JS 实现**。当前代码已重写为路径级 Node Cloud Function `cloud-functions/mcp.js` 并与 Makers 托管 Agent 配合，保留本页仅供历史参考。
 >
-> 👉 推荐前往 [EdgeOne Makers 与托管 Agent](./cloud-function) 查看当前方案。
+> 👉 推荐前往 [A2. 接入 MCP 端点](./makers-mcp) 或 [A1. 配置托管 Agent 与本地联调](./cloud-function) 查看当前方案。
 
 ---
 

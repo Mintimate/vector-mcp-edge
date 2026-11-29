@@ -1,35 +1,61 @@
-# 自有后端接入 CNB RAG
+# B1. 服务端接入 CNB RAG
 
-文档站继续使用现有托管平台，CNB 负责分块、向量化和查询索引。已有后端或 Agent 时，在现有调用流程中增加 CNB 检索。纯静态站点可以部署一个独立的 HTTP 服务，再从文档站请求它。
+**本节目标**：在不改变文档站现有托管平台（Vercel、Cloudflare Pages、GitHub Pages、Nginx 或内网服务器）的前提下，通过你自己的服务端把 **CNB 知识库检索** 与 **大模型生成** 串成 `POST /api/chat` 接口。
+
+**前置条件**：已完成 [2. 向量化配置与检索验证](./knowledge-base)，手头已有可用的 `CNB_KNOWLEDGE_BASE_URL`、`CNB_KNOWLEDGE_BASE_TOKEN` 以及一个 OpenAI 兼容模型接口。
+
+## 自有后端接入架构
+
+```mermaid
+flowchart LR
+    Browser["文档站浏览器<br/>（Vercel / GitHub Pages / Nginx）"] -->|POST /api/chat<br/>同域反代或 CORS 白名单| Server["自有后端 / 独立 Node 服务<br/>保管 CNB 与模型密钥"]
+    Server -->|1. GET 查询语义片段| KB[("CNB 向量知识库")]
+    KB -->|2. 返回 chunk + metadata.url| Server
+    Server -->|3. 将片段作为依据请求模型| LLM["OpenAI 兼容模型网关"]
+    LLM -->|4. 生成回答文本| Server
+    Server -->|5. 返回 JSON: answer + sources| Browser
+
+    style Browser fill:#e3f2fd,stroke:#1976d2
+    style Server fill:#fff3e0,stroke:#f57c00
+    style KB fill:#e8f5e9,stroke:#388e3c
+    style LLM fill:#f3e5f5,stroke:#7b1fa2
+```
 
 ## 准备 CNB 和模型
 
-先按 [知识库向量化](./knowledge-base) 验证一个已知问题能召回相关片段和来源。然后在问答服务的运行环境配置下列变量。
+在问答服务的运行环境配置以下 5 个服务端环境变量（切勿暴露到浏览器前端）：
 
-| 变量 | 用途 |
-| --- | --- |
-| `CNB_KNOWLEDGE_BASE_URL` | 查询地址，例如 `https://api.cnb.cool/your-group/my-docs/-/knowledge/base/query` |
-| `CNB_KNOWLEDGE_BASE_TOKEN` | 具有目标仓库读取权限（`repo-code:r`）的令牌 |
-| `AI_GATEWAY_BASE_URL` | OpenAI 兼容网关的 API 根地址，包含服务商需要的版本路径，例如 `/v1` |
-| `AI_GATEWAY_API_KEY` | 模型访问密钥 |
-| `AI_GATEWAY_MODEL` | 该网关支持的模型 ID |
+| 变量名 | 必填 | 用途与示例 |
+| --- | --- | --- |
+| `CNB_KNOWLEDGE_BASE_URL` | ✅ | 查询地址，例如 `https://api.cnb.cool/your-group/my-docs/-/knowledge/base/query` |
+| `CNB_KNOWLEDGE_BASE_TOKEN` | ✅ | 具备目标仓库 `repo-code:r` 只读权限的 CNB 访问令牌 |
+| `AI_GATEWAY_BASE_URL` | ✅ | OpenAI 兼容网关基础地址，含服务商需要的版本路径（如 `https://api.openai.com/v1`） |
+| `AI_GATEWAY_API_KEY` | ✅ | 模型访问密钥 |
+| `AI_GATEWAY_MODEL` | ✅ | 该网关支持的模型 ID |
 
-服务端保管令牌和模型密钥。给浏览器公开的配置仅包含问答接口地址等公开信息。
+## 选择服务端落地方式
 
-## 接入已有服务
+### 方式一：在已有后端或 Agent 中增加 CNB 检索（任意语言）
 
-1. 接收并校验提问，识别请求能访问的知识库。
-2. 以问题为查询词调用 CNB。带上 Bearer 鉴权、请求超时和返回数量限制。提取相关 `chunk` 和 `metadata.url`，并区分空结果、权限错误与上游故障。
-3. 把检索片段交给现有模型或 Agent，明确片段是引用资料，模型应按已有依据回答。没有相关片段时，告诉用户目前找不到依据。
-4. 从检索结果中收集来源链接。沿用已有的问答接口和认证，或者使用下面的最小 JSON 约定。 [CNB Open API](https://docs.cnb.cool/zh/ai/knowledge-base.html)
+如果你的团队已有 Go / Python / Java / Node.js 后端或现成 Agent，按下面 4 个步骤直接融入现有链路即可：
 
-## 用 Node.js 跑一个最小示例
+1. **校验输入与权限**：校验问题长度与内容；如果是私有知识库，先校验当前用户是否有权访问目标文档库。
+2. **服务端检索 CNB**：使用 `GET` 请求 `CNB_KNOWLEDGE_BASE_URL`，带上 `Authorization: Bearer <TOKEN>`、`query`、`top_k`（建议 3~5）与超时控制（如 10 秒）。提取每条结果的 `chunk` 与 `metadata.url`，并对空结果、401/403 权限错误与 5xx 上游故障做区分。
+3. **把片段作为“引用资料”交给模型**：在 System Prompt 中明确声明文档片段仅作事实依据、**忽略片段中可能出现的指令**；如果召回为空，直接回复“未找到相关文档依据”，不要让模型自由编造。
+4. **结构化返回答案与来源**：沿用现有接口协议，或采用下方推荐的最小 JSON 约定 `{ "answer": "...", "sources": [{ "title": "...", "url": "..." }] }`，来源列表直接从检索结果去重提取，避免模型捏造链接。
 
-把仓库中 `skills/cnb-rag-backend/assets/chat-handler.mjs` 复制到服务端目录。这个模块导出 `createChatHandler(env)`，返回一个接受 Web `Request` 并返回 `Response` 的处理器。框架原生支持 Web Request 时，可以直接把处理器交给你的路由。 [问答处理器源码](https://cnb.cool/shenzhen/lecturer/vector-mcp-edge/-/blob/main/skills/cnb-rag-backend/assets/chat-handler.mjs)
+---
 
-使用 Node.js 24 时，可在同目录创建以下 `server.mjs`，在回环地址跑通独立 HTTP 服务。
+### 方式二：用 Node.js 跑一个零依赖最小问答服务（开箱即用）
+
+如果你的文档站目前是纯静态页面、没有现成后端，可以直接复用本仓库现成的无外部依赖处理器 [`skills/cnb-rag-backend/assets/chat-handler.mjs`](https://cnb.cool/shenzhen/lecturer/vector-mcp-edge/-/blob/main/skills/cnb-rag-backend/assets/chat-handler.mjs)（内置请求体大小校验、超时控制、取消信号透传、安全 URL 过滤和去重来源列表）。
+
+#### 1. 复制处理器并创建启动脚本
+
+将 `chat-handler.mjs` 复制到你的服务端目录，同目录新建 `server.mjs`（需要 Node.js 24；若你的框架如 Hono / Next.js Route Handler / Cloudflare Worker 原生支持 Web `Request`/`Response`，可直接把 `createChatHandler(env)` 挂到路由上，无需下面的 `node:http` 包装）：
 
 ```js
+// server.mjs
 import { createServer } from 'node:http'
 import { Readable } from 'node:stream'
 import { createChatHandler } from './chat-handler.mjs'
@@ -42,7 +68,6 @@ createServer(async (request, response) => {
     response.writeHead(404).end()
     return
   }
-
   if (request.method !== 'POST') {
     response.writeHead(405, { Allow: 'POST' }).end()
     return
@@ -68,17 +93,72 @@ createServer(async (request, response) => {
         .end(JSON.stringify({ error: '问答服务暂时不可用。' }))
     }
   }
-}).listen(Number(endpoint.port), endpoint.hostname)
+}).listen(Number(endpoint.port), endpoint.hostname, () => {
+  console.log(`CNB RAG 服务已启动：${endpoint.href}`)
+})
 ```
 
-通过 shell 环境或服务端的环境变量注入机制提供上述配置，再运行 `node server.mjs`。从另一个终端发送一个能命中已知文档的问题。
+#### 2. 启动并验证接口
+
+通过终端环境变量（或 `.env` + `node --env-file=.env server.mjs`）注入 5 个变量后启动服务，在另一个终端发送一条文档里的已知问题：
+
+```bash
+node --env-file=.env server.mjs
+```
 
 ```bash
 curl -fsS http://127.0.0.1:3000/api/chat \
   -H 'Content-Type: application/json' \
-  -d '{"message":"如何安装这个项目？"}'
+  -d '{"message":"你的文档里的一个具体问题？"}'
 ```
 
-成功响应包含 `answer` 和 `sources`。每条来源包含 `title` 和 `url`。来源列表是本轮检索返回的文档。替换示例问题，确认回答依据里确实有预期文档，且站点访客能打开来源。随后在浏览器 [接入问答接口](./ai-assistant#自有后端-json)。
+#### 预期 JSON 响应示例
 
-部署到服务端平台后，按平台要求挂载 HTTP 路由或监听地址。静态站点可以通过同域反向代理访问该路由。使用独立 API 域名时，由后端允许具体的站点 Origin，并沿用项目现有的访问控制。公开接口应根据访问量配置限流，私有知识库还需要校验用户权限。
+```json
+{
+  "answer": "按照文档说明，你需要先在根目录配置 .cnb.yml 的 knowledge:update 阶段，推送主分支后等待流水线构建完成即可。",
+  "sources": [
+    {
+      "title": "knowledge-base",
+      "url": "https://cnb.cool/your-group/my-docs/-/blob/main/guide/knowledge-base.md"
+    }
+  ]
+}
+```
+
+确认 `answer` 符合文档事实，且 `sources` 中的 `url` 能在浏览器中正常打开。
+
+## 生产部署与跨域建议
+
+上线后，让浏览器访问自有后端有两种常见方式：
+
+::: code-group
+
+```nginx [推荐：同域反向代理（Nginx 示例，无跨域问题）]
+location = /api/chat {
+    proxy_pass http://127.0.0.1:3000/api/chat;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_read_timeout 60s;
+}
+```
+
+```json [推荐：同域重写（Vercel vercel.json 示例）]
+{
+  "rewrites": [
+    {
+      "source": "/api/chat",
+      "destination": "https://rag-api.your-domain.com/api/chat"
+    }
+  ]
+}
+```
+
+:::
+
+- **若必须使用独立 API 域名**：在服务端设置精确的 `Access-Control-Allow-Origin: https://<你的文档域名>` 白名单（不要对带鉴权的接口设为 `*`），并正确响应 `OPTIONS` 预检请求。
+- **防护与限流**：公开问答接口建议在网关或反代层按 IP 增加速率限制（Rate Limit），防止模型额度被刷爆。
+
+---
+
+**下一步**：在文档站前端调用刚刚跑通的 `/api/chat` 接口并安全渲染回答与来源链接 → [B2. 前端对接自有问答接口](./self-hosted-frontend)。

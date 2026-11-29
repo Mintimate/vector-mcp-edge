@@ -1,66 +1,171 @@
-# 配置网页端 AI 助手
+# A3. 集成网页端 AI 助手
 
-先选定 [Makers 托管 Agent](./cloud-function) 或 [自有后端](./self-hosted-agent)，再按问答服务的协议接入网页。本站的 VitePress 组件位于 `.vitepress/theme/components/aiChat/`，通过同域 SSE 接口显示检索进度、回答和来源。
+**本节目标**：将“问 AI”按钮和流式多轮问答面板集成到你的文档站前端，与 [A1](./cloud-function) 搭建好的 `/chat`、`/stop` 接口联通。
 
-## Makers 托管 Agent
+> 本页对应 **路线 A（EdgeOne Makers 托管 Agent，SSE 流式协议）**。如果你走的是 **路线 B（自有后端 JSON 协议）**，请直接前往 [B2. 前端对接自有问答接口](./self-hosted-frontend)。
 
-| 端点 | 请求 |
-| --- | --- |
-| `POST /chat` | 发送 `{ "message": "..." }`，通过 `makers-conversation-id` 请求头标识会话 |
-| `POST /stop` | 发送 `{ "conversation_id": "..." }`，并在 `makers-conversation-id` 请求头携带同一个 ID，以中止正在执行的请求 |
+## 前端与托管 Agent 交互流程
 
-前端为每次新对话生成 UUID，并在当前页面的后续提问中复用。Makers Store 按 ID 保存历史，客户端只发送新问题。刷新页面或点击 **新对话** 会开始新的上下文。 [Makers 会话存储](https://pages.edgeone.ai/document/agents-conversation-storage)
+```mermaid
+sequenceDiagram
+    participant User as 文档访客
+    participant UI as aiChat 组件
+    participant Chat as POST /chat
+    participant Stop as POST /stop
 
-```js
-const response = await fetch('/chat', {
-  method: 'POST',
-  headers: {
-    Accept: 'text/event-stream',
-    'Content-Type': 'application/json',
-    'makers-conversation-id': conversationId
-  },
-  body: JSON.stringify({ message }),
-  signal: controller.signal
-})
+    User->>UI: 点击“问 AI”并发送问题
+    UI->>UI: 新对话用 crypto.randomUUID() 生成会话 ID
+    UI->>Chat: message + makers-conversation-id
+    Chat-->>UI: SSE: thinking / tool_call / tool_result
+    UI->>User: 实时渲染检索状态徽标
+    Chat-->>UI: SSE: ai_response（Markdown 增量）
+    UI->>User: 流式渲染答案与可点击来源链接
+    alt 用户中途点击“停止”
+        User->>UI: 点击停止按钮
+        UI->>UI: AbortController.abort() 断开本地读取
+        UI->>Stop: { conversation_id } + 同会话请求头
+    else 正常结束
+        Chat-->>UI: SSE: usage + data: [DONE]
+    end
 ```
 
-### 流式响应
+## 第一部分：VitePress 开箱即用集成
 
-`/chat` 返回 `text/event-stream`，每个事件用空行分隔。客户端读取 `data:` 中的 JSON，收到 `data: [DONE]` 后完成本轮回答。
+如果你使用的是 VitePress（或基于本模板仓库），可以直接复用本站完整的问答组件（支持右侧抽屉 / 居中宽屏切换、拖拽调宽、检索轨迹折叠、Markdown 渲染、Token 统计与一键停止）。
 
-| 事件 | 内容 |
-| --- | --- |
-| `thinking` | Agent 当前的处理阶段 |
-| `tool_call` | 开始调用知识库检索工具 |
-| `tool_result` | 检索条数、空结果或失败状态 |
-| `ai_response` | Markdown 答案的文字增量，包含模型引用的来源链接 |
-| `ping` | 每 5 秒发送的心跳 |
-| `usage` | 网关提供用量时，汇总本轮的输入和输出 token |
-| `error_message` | 出错时返回可展示的信息 |
+### 1. 确认或复制组件文件
 
-浏览器点击停止时会立即中止本地读取，并向 Makers 发送停止请求。同一会话会等待停止请求结束后再接收新问题。连接中断时，面板会保留已经收到的回答。
+- **基于本模板仓库**：以下文件已就绪，无需复制，直接跳到第 4 步自定义欢迎语即可。
+- **已有 VitePress 项目**：安装 `markdown-it`（`npm install -D markdown-it`），并将本仓库的 `.vitepress/theme/components/aiChat/` 整个目录复制到你的项目相同路径：
 
-### 本地验证与自定义
+```text
+.vitepress/theme/components/aiChat/
+├── index.vue                  # 问答主按钮、抽屉/宽屏弹窗与交互控制
+├── PixelMascotIcon.vue        # 按钮与头部图标（可替换成你自己的 SVG）
+├── aiChat.styles.css          # 亮/暗色主题适配与响应式样式
+└── composables/
+    ├── useAgent.js            # 封装 POST /chat（SSE 解析）与 POST /stop
+    ├── useChat.js             # 会话 UUID、消息列表与停止状态管理
+    └── useMarkdown.js         # 安全的 Markdown 与链接渲染
+```
 
-完成项目关联和本地配置后，启动 Makers 代理并访问 CLI 输出的地址。VitePress 开发端口用于预览静态页面。若需要调整面板欢迎语，在构建环境设置 `VITE_AI_WELCOME_MESSAGE`。它会公开到浏览器，网关与 CNB 凭据由 Makers 服务端读取。 [本地联调](./cloud-function#本地联调)
+### 2. 在主题布局中挂载组件
 
-[部署与验证](./deploy-verify) · [故障排查](./troubleshooting)
+在 `.vitepress/theme/Layout.vue` 中，通过 VitePress 默认主题的 `#nav-bar-content-after` 插槽把 `aiChat` 放到顶部导航栏右侧：
 
-## 自有后端 JSON
+```vue
+<!-- .vitepress/theme/Layout.vue -->
+<script setup>
+import DefaultTheme from 'vitepress/theme'
+import aiChat from './components/aiChat/index.vue'
 
-如果后端沿用现有协议，按现有约定消费响应。使用 [本仓库的最小示例](./self-hosted-agent) 时，向问答接口提交 `{ "message": "..." }`，响应中的 `answer` 是回答文本，`sources` 是本轮检索的文档列表。
+const { Layout } = DefaultTheme
+const welcomeMessage = import.meta.env.VITE_AI_WELCOME_MESSAGE || undefined
+</script>
 
-```js
-async function askDocs(message, signal) {
-  const response = await fetch('/api/chat', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ message }),
-    signal
-  })
-  if (!response.ok) throw new Error('问答请求失败')
-  return response.json()
+<template>
+  <Layout>
+    <template #nav-bar-content-after>
+      <div class="ask-ai-wrapper">
+        <aiChat :welcome-message="welcomeMessage" />
+      </div>
+    </template>
+  </Layout>
+</template>
+
+<style scoped>
+.ask-ai-wrapper {
+  display: flex;
+  align-items: center;
+  margin-left: 12px;
+}
+</style>
+```
+
+### 3. 在主题入口注册自定义 `Layout`
+
+确保 `.vitepress/theme/index.ts`（或 `index.js`）导出了你的 `Layout`：
+
+```ts
+// .vitepress/theme/index.ts
+import DefaultTheme from 'vitepress/theme'
+import Layout from './Layout.vue'
+
+export default {
+  extends: DefaultTheme,
+  Layout
 }
 ```
 
-在网页显示回答，按来源的 `title` 和 `url` 渲染可打开的链接。页面可用 `AbortController` 取消本地等待，服务端在运行时支持的情况下将取消信号传给检索与模型调用。自有后端的会话、认证和跨域规则按自身的部署配置。
+### 4. 可选：自定义欢迎语
+
+在本地 `.env` 或构建环境中配置 `VITE_AI_WELCOME_MESSAGE` 即可覆盖默认欢迎文案：
+
+```dotenv
+VITE_AI_WELCOME_MESSAGE=你好！我可以基于本站文档回答问题，并附上对应文档链接。
+```
+
+> `VITE_` 开头的变量会在构建时打包进前端静态资源，**只用于公开展示文案**，切勿把 CNB 令牌或模型 API Key 放进 `VITE_` 变量。
+
+### 5. 本地界面验证
+
+启动 Makers 代理后访问 `http://127.0.0.1:8088`（而非 VitePress 5173 端口），点击右上角 **问 AI**：
+1. 提一个文档中的真实问题，观察顶部是否出现“调用 `query_knowledge_base` → 已找到 N 条文档片段”的轨迹；
+2. 点击回答中的来源链接，确认能正常打开目标页面；
+3. 连续追问一句“能展开说说第二步吗？”，确认多轮上下文由 Makers Store 自动继承；
+4. 在回答输出一半时点击 **停止**，确认生成立即停止且保留已输出内容。
+
+---
+
+## 第二部分：非 VitePress 或自定义 UI 协议参考
+
+如果你的站点使用 Docusaurus、Astro、React 等框架，或者想自己写一套 UI，可以按以下协议直接对接 `/chat` 与 `/stop`。
+
+### 接口约定
+
+| 端点 | 请求头 | 请求体 |
+| --- | --- | --- |
+| `POST /chat` | `Content-Type: application/json`<br/>`Accept: text/event-stream`<br/>`makers-conversation-id: <36位UUID>` | `{ "message": "你的问题" }` |
+| `POST /stop` | `Content-Type: application/json`<br/>`makers-conversation-id: <同上UUID>` | `{ "conversation_id": "<同上UUID>" }` |
+
+前端每次开启新对话时用 `crypto.randomUUID()` 生成一个会话 ID，并在同一对话的后续提问中复用。Makers Store 会按该 ID 持久化历史，前端**不需要**把历史消息数组拼回请求体（[Makers 会话存储](https://pages.edgeone.ai/document/agents-conversation-storage)）。
+
+### SSE 事件类型定义
+
+`/chat` 返回 `text/event-stream`，每个事件以空行分隔，数据行格式为 `data: <JSON>`，以 `data: [DONE]` 结束：
+
+| `type` | 说明 | 示例载荷 |
+| --- | --- | --- |
+| `thinking` | Agent 当前处理阶段 | `{"type":"thinking","content":"正在分析问题"}` |
+| `tool_call` | 开始调用知识库检索工具 | `{"type":"tool_call","name":"query_knowledge_base"}` |
+| `tool_result` | 检索结果状态（`ok` / `empty` / `error`） | `{"type":"tool_result","name":"query_knowledge_base","status":"ok","content":"已找到 5 条文档片段"}` |
+| `ai_response` | Markdown 答案文字增量（含来源链接） | `{"type":"ai_response","content":"..."}` |
+| `ping` | 每 5 秒保活心跳，可忽略 | `{"type":"ping"}` |
+| `usage` | 本轮 Token 统计（网关提供时返回） | `{"type":"usage","input_tokens":1200,"output_tokens":180,"total_tokens":1380}` |
+| `error_message` | 服务端出错时返回的可展示提示 | `{"type":"error_message","content":"..."}` |
+
+### 可直接复用的轻量前端客户端
+
+不想手写 SSE 拆包与缓冲区解析，可以直接复制本仓库的 [`skills/cnb-docs-chat/assets/chat-client.mjs`](https://cnb.cool/shenzhen/lecturer/vector-mcp-edge/-/blob/main/skills/cnb-docs-chat/assets/chat-client.mjs)，它同时兼容 Makers SSE 和自有后端 JSON 两种响应：
+
+```js
+import { askDocs } from './chat-client.mjs'
+
+const controller = new AbortController()
+const conversationId = crypto.randomUUID()
+
+const { answer } = await askDocs({
+  endpoint: '/chat',
+  message: '如何给文档配置 CNB 知识库？',
+  conversationId,
+  signal: controller.signal,
+  onEvent(event) {
+    if (event.type === 'tool_result') console.log('检索状态:', event.content)
+    if (event.type === 'ai_response') console.log('增量文本:', event.content)
+  }
+})
+```
+
+---
+
+**下一步**：把已经本地跑通的站点、Agent 与 MCP 部署到 EdgeOne Makers 线上环境，并完成端到端验收 → [A4. 部署上线与全链路验收](./deploy-verify)。
