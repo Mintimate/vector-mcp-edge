@@ -43,7 +43,7 @@ export async function onRequestPost(context: any) {
 
   return createSSEResponse(async function* (signal) {
     const knowledgeResults = new Map<string | undefined, KnowledgeSummary>();
-    const model = createGatewayModel(env);
+    const model = createGatewayModel(env, () => knowledgeResults.size > 0);
     const agent = new Agent({
       name: 'Vector MCP Edge Assistant',
       instructions: () => knowledgeResults.size >= MAX_KNOWLEDGE_SEARCHES

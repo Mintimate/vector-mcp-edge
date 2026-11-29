@@ -3,14 +3,35 @@ import { getCurrentSpan, OpenAIChatCompletionsModel, Usage, type ModelRequest, t
 
 const DEFAULT_MODEL = '@makers/deepseek-v4-flash';
 const MAX_PREAMBLE_CHARS = 180;
+const PREAMBLE_PREFIX_CHARS = 32;
+const NEED_MORE_EVIDENCE = 'NEED_MORE_EVIDENCE';
 const CHINESE_SEARCH_PREAMBLE = /^(?:让我|我(?:再|先|会|将|来|需要|还要)|(?:下面|接下来)我?)\s*(?:(?:再|先|去|来|进一步)\s*)*(?:检索|查询|搜索|查找|查阅|查一下|查一查)(?![了过到])/;
 const ENGLISH_SEARCH_PREAMBLE = /^(?:let me|i(?:['’]ll| will| need to))\s+(?:also |first |now |try to )*(?:search|look up|check|verify)\b/i;
 
+function answerStart(text: string) {
+  return text.trim().replace(/^(?:好的?|稍等)[，,。！!\s]+/, '');
+}
+
 function isSearchPreamble(text: string) {
-  const trimmed = text.trim().replace(/^(?:好的?|稍等)[，,。！!\s]+/, '');
-  return trimmed.length <= MAX_PREAMBLE_CHARS &&
-    !/[\r\n]|[。！？!?]\s*\S/.test(trimmed) &&
-    (CHINESE_SEARCH_PREAMBLE.test(trimmed) || ENGLISH_SEARCH_PREAMBLE.test(trimmed));
+  return text.length <= MAX_PREAMBLE_CHARS &&
+    !/[\r\n]|[。！？!?]\s*\S/.test(text) &&
+    (CHINESE_SEARCH_PREAMBLE.test(text) || ENGLISH_SEARCH_PREAMBLE.test(text));
+}
+
+function searchRequestStart(text: string) {
+  return text.replace(/^[\s`*'"‘“]+/, '').toUpperCase();
+}
+
+function canStreamAnswer(text: string, canRequestSearch: boolean) {
+  const start = answerStart(text);
+  if (!start) return false;
+  if (canRequestSearch) {
+    const signal = searchRequestStart(start);
+    if (NEED_MORE_EVIDENCE.startsWith(signal) || signal.startsWith(NEED_MORE_EVIDENCE)) return false;
+  }
+  // A prefix like “我再” or “let me” can still become a search-only response.
+  if (start.length < PREAMBLE_PREFIX_CHARS && /^[我让好稍下接li]/i.test(start)) return false;
+  return !isSearchPreamble(start);
 }
 
 export class IncompleteAnswerError extends Error {
@@ -19,13 +40,31 @@ export class IncompleteAnswerError extends Error {
 
 class GatewayChatCompletionsModel extends OpenAIChatCompletionsModel {
   #retriedSearchPreamble = false;
+  private readonly hasSearched: () => boolean;
+
+  constructor(client: OpenAI, model: string, hasSearched: () => boolean) {
+    super(client, model);
+    this.hasSearched = hasSearched;
+  }
 
   get retriedSearchPreamble() {
     return this.#retriedSearchPreamble;
   }
 
   async *getStreamedResponse(request: ModelRequest) {
-    const first = yield* this.streamCandidate(request);
+    const shouldAnswer = request.tools.length > 0 && this.hasSearched();
+    const canRequestSearch = shouldAnswer && !this.#retriedSearchPreamble;
+    const answerInstruction = 'Answer directly from the search results. State which details the results did not establish.';
+    const searchInstruction = canRequestSearch
+      ? ` If a narrower search is needed to answer a specific part, output only ${NEED_MORE_EVIDENCE}. The application will handle the search.`
+      : '';
+    const answerRequest: ModelRequest = shouldAnswer ? {
+      ...request,
+      tools: [],
+      modelSettings: { ...request.modelSettings, toolChoice: undefined },
+      systemInstructions: `${request.systemInstructions ?? ''}\n\n${answerInstruction}${searchInstruction}`,
+    } : request;
+    const first = yield* this.streamCandidate(answerRequest, canRequestSearch);
     if (!first) return;
     if (!first.needsRetry) {
       yield first.event;
@@ -46,7 +85,7 @@ class GatewayChatCompletionsModel extends OpenAIChatCompletionsModel {
     yield { ...second.event, response: { ...second.event.response, usage } };
   }
 
-  private async *streamCandidate(request: ModelRequest) {
+  private async *streamCandidate(request: ModelRequest, canRequestSearch = false) {
     let completed: StreamEventResponseCompleted | undefined;
     let text = '';
     let streamingAnswer = false;
@@ -64,7 +103,7 @@ class GatewayChatCompletionsModel extends OpenAIChatCompletionsModel {
       } else if (event.type === 'output_text_delta' && !streamingAnswer) {
         text += event.delta;
         // While tools are available, later chunks can still turn this into a tool call.
-        if (!request.tools.length && text.trim().length > MAX_PREAMBLE_CHARS) {
+        if (!request.tools.length && canStreamAnswer(text, canRequestSearch)) {
           streamingAnswer = true;
           yield { ...event, delta: text };
         }
@@ -75,7 +114,9 @@ class GatewayChatCompletionsModel extends OpenAIChatCompletionsModel {
     if (!completed) return;
 
     const hasToolCall = completed.response.output.some(item => item.type === 'function_call');
-    const needsRetry = !streamingAnswer && !hasToolCall && isSearchPreamble(text);
+    const start = answerStart(text);
+    const needsRetry = !streamingAnswer && !hasToolCall &&
+      (isSearchPreamble(start) || (canRequestSearch && searchRequestStart(start).startsWith(NEED_MORE_EVIDENCE)));
     if (!streamingAnswer && !hasToolCall && !needsRetry && text) {
       yield { type: 'output_text_delta' as const, delta: text };
     }
@@ -114,13 +155,13 @@ export function getAgentEnv(source: Record<string, string | undefined> | undefin
   };
 }
 
-export function createGatewayModel(env: AgentEnv) {
+export function createGatewayModel(env: AgentEnv, hasSearched: () => boolean) {
   const client = new OpenAI({
     apiKey: env.AI_GATEWAY_API_KEY,
     baseURL: env.AI_GATEWAY_BASE_URL,
     timeout: 60_000,
   });
-  return new GatewayChatCompletionsModel(client, resolveModelName(env));
+  return new GatewayChatCompletionsModel(client, resolveModelName(env), hasSearched);
 }
 
 function resolveModelName(env: AgentEnv): string {
