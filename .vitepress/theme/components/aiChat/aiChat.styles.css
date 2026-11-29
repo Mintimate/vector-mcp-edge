@@ -695,6 +695,7 @@
 .message-text :deep(ol),
 .message-text :deep(blockquote),
 .message-text :deep(pre),
+.message-text :deep(.md-mermaid),
 .message-text :deep(.md-table-wrap) {
   margin: 10px 0;
 }
@@ -785,6 +786,23 @@
   font-family: var(--vp-font-family-mono);
   font-size: 0.88em;
   word-break: break-word;
+}
+
+.message-text :deep(.md-mermaid) {
+  max-width: 100%;
+  overflow-x: auto;
+  padding: 12px;
+  border: 1px solid var(--vp-c-divider);
+  border-radius: 12px;
+  background: #fff;
+  color: #222;
+}
+
+.message-text :deep(.md-mermaid > svg) {
+  display: block;
+  max-width: none !important;
+  height: auto;
+  margin-inline: auto;
 }
 
 /* ===== 表格外层圆角滚动容器 ===== */

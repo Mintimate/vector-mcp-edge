@@ -1,4 +1,5 @@
 import MarkdownIt from 'markdown-it'
+import { renderMermaid } from '../mermaid.js'
 
 const SITE_HOSTS = new Set(['vector-mcp-edge.mintimate.cn'])
 const NON_SPA_PREFIXES = ['/mcp', '/api', '/slides', '/chat', '/stop']
@@ -49,6 +50,20 @@ function createMarkdownRenderer() {
     breaks: true
   }).disable('image')
 
+  const defaultFence = md.renderer.rules.fence
+  md.renderer.rules.fence = (tokens, idx, options, env, self) => {
+    const token = tokens[idx]
+    const language = token.info.trim().split(/\s+/, 1)[0].toLowerCase()
+    if (language === 'mermaid' && token.content.trim()) {
+      // MarkdownIt also emits fence tokens when the closing marker is missing.
+      const contentLines = token.content.replace(/\n$/, '').split('\n').length
+      if (token.map[1] - token.map[0] === contentLines + 2) {
+        token.attrSet('data-chat-mermaid', '')
+      }
+    }
+    return defaultFence(tokens, idx, options, env, self)
+  }
+
   const defaultTableOpen = md.renderer.rules.table_open || ((tokens, idx, options, env, self) => self.renderToken(tokens, idx, options))
   const defaultTableClose = md.renderer.rules.table_close || ((tokens, idx, options, env, self) => self.renderToken(tokens, idx, options))
 
@@ -81,7 +96,40 @@ function createMarkdownRenderer() {
 }
 
 const markdown = createMarkdownRenderer()
+let nextDiagramId = 0
 
-export function useMarkdown() {
-  return { convertToHtml: text => markdown.render(text || '') }
+async function renderDiagram(code, onRender) {
+  let svg
+  try {
+    svg = await renderMermaid(`chat-mermaid-${++nextDiagramId}`, code.textContent)
+  } catch {
+    // Leave the original code visible if the diagram cannot be rendered.
+    return
+  }
+  if (!code.isConnected) return
+
+  const wrapper = document.createElement('div')
+  wrapper.className = 'md-mermaid'
+  wrapper.innerHTML = svg
+  const diagram = wrapper.querySelector('svg')
+  if (!diagram) return
+  const width = diagram.viewBox.baseVal.width
+  if (width > 0) diagram.setAttribute('width', width)
+  code.parentElement.replaceWith(wrapper)
+  onRender?.()
+}
+
+export function useMarkdown(onRender) {
+  function renderDiagrams(element, { value: ready }) {
+    if (!ready) return
+    for (const code of element.querySelectorAll('pre > code[data-chat-mermaid]')) {
+      code.removeAttribute('data-chat-mermaid')
+      void renderDiagram(code, onRender)
+    }
+  }
+
+  return {
+    convertToHtml: text => markdown.render(text || ''),
+    vMermaid: { mounted: renderDiagrams, updated: renderDiagrams }
+  }
 }

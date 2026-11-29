@@ -230,6 +230,7 @@
 
                   <div
                     v-if="message.text"
+                    v-mermaid="message.status !== 'streaming'"
                     class="message-text vp-raw"
                     v-html="convertToHtml(message.text)"
                   ></div>
@@ -390,7 +391,6 @@ const panelRef = ref(null)
 const inputMessage = ref('')
 const isLoading = ref(false)
 
-const { convertToHtml } = useMarkdown()
 const { streamMessage, stopAgent, resetConversation, isStopping } = useAgent()
 const {
   isOpen,
@@ -414,6 +414,7 @@ const {
   stopResize,
   resetDrawerWidth
 } = useChat()
+const { convertToHtml, vMermaid } = useMarkdown(updateScroll)
 
 const panelStyle = computed(() => (
   isExpanded.value ? undefined : { '--drawer-width': `${drawerWidth.value}px` }

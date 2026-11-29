@@ -36,13 +36,14 @@ sequenceDiagram
 ### 1. 复制组件
 
 - **基于本模板仓库**：以下文件已就绪，无需复制，直接跳到第 4 步自定义欢迎语即可。
-- **已有 VitePress 项目**：安装 `markdown-it`（`npm install -D markdown-it`），并将本仓库的 `.vitepress/theme/components/aiChat/` 整个目录复制到你的项目相同路径：
+- **已有 VitePress 项目**：安装 `markdown-it` 和 `mermaid`（`npm install -D markdown-it mermaid`），并将本仓库的 `.vitepress/theme/components/aiChat/` 整个目录复制到你的项目相同路径：
 
 ```text
 .vitepress/theme/components/aiChat/
 ├── index.vue                  # 问答主按钮、抽屉/宽屏弹窗与交互控制
 ├── PixelMascotIcon.vue        # 按钮与头部图标（可替换成你自己的 SVG）
 ├── aiChat.styles.css          # 亮/暗色主题适配与响应式样式
+├── mermaid.js                  # Mermaid 图表渲染
 └── composables/
     ├── useAgent.js            # 封装 POST /chat（SSE 解析）与 POST /stop
     ├── useChat.js             # 会话 UUID、消息列表与停止状态管理

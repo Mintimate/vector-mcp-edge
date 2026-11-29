@@ -10,11 +10,11 @@
 <script setup>
 import mermaid from "mermaid";
 import { onMounted, onUnmounted, ref, toRaw } from "vue";
+import { renderMermaid } from "./aiChat/mermaid";
 
 // 获取 mermaid 配置
 import { useData } from "vitepress";
 
-// 内联 init 和 render 函数（原来从插件内部导入，但插件未暴露该路径）
 const init = async (externalDiagrams) => {
   try {
     if (mermaid.registerExternalDiagrams)
@@ -22,12 +22,6 @@ const init = async (externalDiagrams) => {
   } catch (e) {
     console.error(e);
   }
-};
-
-const render = async (id, code, config) => {
-  mermaid.initialize(config);
-  const { svg } = await mermaid.render(id, code);
-  return svg;
 };
 
 const pluginSettings = ref({
@@ -102,7 +96,7 @@ const renderChart = async () => {
 
   if (mermaidPageTheme) mermaidConfig.theme = mermaidPageTheme;
 
-  let svgCode = await render(
+  let svgCode = await renderMermaid(
     props.id,
     decodeURIComponent(props.graph),
     mermaidConfig
