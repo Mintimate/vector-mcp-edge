@@ -1,11 +1,12 @@
-import { Agent, Runner, type Session } from '@openai/agents';
+import { Agent, isOpenAIChatCompletionsRawModelStreamEvent, Runner, type Session } from '@openai/agents';
 import { createGatewayModel, gatewayModelSettings, getAgentEnv } from '../_model';
 import { createSSEResponse, jsonResponse, sseEvent } from '../_shared';
 import { createKnowledgeTool, KNOWLEDGE_TOOL_NAME } from './_knowledge';
 
 const MAX_MESSAGE_CHARS = 12_000;
 const MAX_AGENT_TURNS = 3;
-const runner = new Runner({ tracingDisabled: true });
+// Makers turns the SDK's trace events into spans on the request trace.
+const runner = new Runner({ traceIncludeSensitiveData: false });
 
 const INSTRUCTIONS = `You are the documentation assistant for vector-mcp-edge.
 
@@ -61,7 +62,13 @@ export async function onRequestPost(context: any) {
     let sentAnswer = false;
     for await (const event of result) {
       if (signal.aborted) return;
-      if (event.type === 'raw_model_stream_event' && event.data.type === 'output_text_delta') {
+      if (event.type === 'raw_model_stream_event' && event.data.type === 'response_started') {
+        // Reset each turn so a previous tool call cannot mask a missing finish reason.
+        context.tracer?.setAttributes({ 'agent.model.finish_reason': 'missing' });
+      } else if (isOpenAIChatCompletionsRawModelStreamEvent(event)) {
+        const finishReason = event.data.event.choices?.find(choice => choice.index === 0)?.finish_reason;
+        if (finishReason) context.tracer?.setAttributes({ 'agent.model.finish_reason': finishReason });
+      } else if (event.type === 'raw_model_stream_event' && event.data.type === 'output_text_delta') {
         // The tool-selecting model turn may output a preamble before calling CNB.
         if (!toolFinished || !event.data.delta) continue;
         sentAnswer = true;
@@ -80,6 +87,11 @@ export async function onRequestPost(context: any) {
     }
     const { inputTokens, outputTokens, totalTokens } = result.state.usage;
     if (totalTokens > 0) {
+      context.tracer?.setAttributes({
+        'agent.usage.input_tokens': inputTokens,
+        'agent.usage.output_tokens': outputTokens,
+        'agent.usage.total_tokens': totalTokens,
+      });
       yield sseEvent({ type: 'usage', input_tokens: inputTokens, output_tokens: outputTokens, total_tokens: totalTokens });
     }
   }, requestSignal);

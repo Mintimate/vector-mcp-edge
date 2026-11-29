@@ -1,7 +1,23 @@
 import OpenAI from 'openai';
-import { OpenAIChatCompletionsModel } from '@openai/agents';
+import { getCurrentSpan, OpenAIChatCompletionsModel, type ModelRequest } from '@openai/agents';
 
 const DEFAULT_MODEL = '@makers/deepseek-v4-flash';
+
+class GatewayChatCompletionsModel extends OpenAIChatCompletionsModel {
+  async *getStreamedResponse(request: ModelRequest) {
+    for await (const event of super.getStreamedResponse(request)) {
+      if (event.type === 'response_done' && request.tracing === 'enabled_without_data') {
+        const span = getCurrentSpan();
+        if (span?.spanData.type === 'generation') {
+          // The Chat Completions adapter omits usage with redacted streaming output.
+          const { inputTokens, outputTokens } = event.response.usage;
+          span.spanData.usage ??= { input_tokens: inputTokens, output_tokens: outputTokens };
+        }
+      }
+      yield event;
+    }
+  }
+}
 
 export interface AgentEnv {
   AI_GATEWAY_API_KEY: string;
@@ -40,7 +56,7 @@ export function createGatewayModel(env: AgentEnv) {
     baseURL: env.AI_GATEWAY_BASE_URL,
     timeout: 60_000,
   });
-  return new OpenAIChatCompletionsModel(client, resolveModelName(env));
+  return new GatewayChatCompletionsModel(client, resolveModelName(env));
 }
 
 function resolveModelName(env: AgentEnv): string {
