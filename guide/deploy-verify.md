@@ -10,7 +10,15 @@
 
 在 `.cnb/pipeline/deploy-edgeone.yml` 中，将 `imports` 替换为自己的 CNB 密钥仓库配置，提供 Makers 部署令牌 `EO_SECRET`，并将部署命令的 `-n` 参数换成自己的项目名。根目录的流水线还引用了项目作者的 GitHub 镜像同步配置，复用教程时可移除该引用或换成自己的镜像。
 
-推送到 `main` 后，CNB 会运行向量化和部署任务。首次发布时先确认两项任务都成功，再查询文档。 [CNB 密钥仓库](https://docs.cnb.cool/zh/repo/secret.html)
+推送到 `main` 会更新 CNB 知识库。确认向量化成功后，从远端 `main` 的最新提交创建标签并推送。标签指向的提交须包含部署流水线配置。将示例中的 `v1.0.0` 换成尚未使用的版本标签。 [CNB 触发规则](https://docs.cnb.cool/zh/build/trigger-rule.html#tag-shi-jian)
+
+```bash
+git fetch origin main
+git tag v1.0.0 origin/main
+git push origin refs/tags/v1.0.0
+```
+
+如果密钥文件设置了 `allow_events` 或 `allow_branches`，请分别确认它们允许 `tag_push` 事件和要发布的标签名。部署流水线成功后，继续验证下方的服务端点。 [CNB 文件引用权限](https://docs.cnb.cool/zh/build/file-reference.html)
 
 ### 手动部署
 

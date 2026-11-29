@@ -39,20 +39,13 @@
 
 ## 安装 Skills
 
-在要接入的文档项目中运行下面的命令，安装总入口和六个专项 Skill。
+一键全局安装本仓库的 RAG 总入口和六个专项 Skill。
 
 ```bash
-npx skills add https://cnb.cool/shenzhen/lecturer/vector-mcp-edge.git \
-  --skill cnb-docs-rag \
-  --skill cnb-docs-index \
-  --skill cnb-rag-makers \
-  --skill cnb-rag-backend \
-  --skill cnb-docs-chat \
-  --skill cnb-docs-mcp \
-  --skill cnb-rag-diagnostics
+npx --yes skills add https://cnb.cool/shenzhen/lecturer/vector-mcp-edge.git --skill '*' -g -y
 ```
 
-已有问答接口的项目也可以单独安装前端 Skill。`npx skills` 默认安装到当前项目，可以用 `--agent` 选择目标 Agent。 [skills CLI](https://github.com/vercel-labs/skills/blob/main/docs/commands.md)
+安装到当前项目时，去掉 `-g`。已有问答接口的项目也可以用下面的命令单独安装前端 Skill。用 `--agent` 可指定目标 Agent。 [skills CLI](https://github.com/vercel-labs/skills/blob/main/docs/commands.md)
 
 ```bash
 npx skills add https://cnb.cool/shenzhen/lecturer/vector-mcp-edge.git --skill cnb-docs-chat
@@ -72,7 +65,13 @@ npx skills add https://cnb.cool/shenzhen/lecturer/vector-mcp-edge.git --skill cn
 
 > 用 `cnb-docs-rag` 给这个文档站接入 CNB 知识库问答。沿用现有部署和流水线，先验证能召回一篇已知文档，再接问答和来源链接。
 
-配置流水线时可按需安装 CNB 官方辅助技能。 [CNB Skills README](https://cnb.cool/cnb/skills/cnb-skill)
+配置流水线时，也可以一键全局安装 CNB 官方 Skills。 [CNB Skills README](https://cnb.cool/cnb/skills/cnb-skill)
+
+```bash
+npx skills add https://cnb.cool/cnb/skills/cnb-skill.git -g -y
+```
+
+如只需流水线和文档查询能力，可在当前项目中安装这两个 Skill。
 
 ```bash
 npx skills add https://cnb.cool/cnb/skills/cnb-skill.git --skill cnb-pipeline --skill cnb-docs
@@ -141,14 +140,14 @@ curl -N http://127.0.0.1:8088/chat \
 
 1. **构建 CNB 知识库**：将仓库托管至 CNB，推送主分支触发 `.cnb/pipeline/knowledge-base.yml` 向量化流水线，并确认知识库可正常检索。
 2. **配置 Makers 环境变量**：在 EdgeOne Makers 项目中配置 `CNB_KNOWLEDGE_BASE_URL` 与具有仓库读取权限的 `CNB_KNOWLEDGE_BASE_TOKEN`。若使用 CNB 自动部署，请将 `.cnb/pipeline/deploy-edgeone.yml` 中的密钥引用替换为自己的密钥仓库并提供 `EO_SECRET`。
-3. **发布并验证**：部署 Makers 项目后，依次验证 `/api/v1/health`、`/mcp` 与 `/chat`。完整排查流程见 [Makers 与托管 Agent 指南](https://vector-mcp-edge.mintimate.cn/guide/cloud-function) 与 [部署与验证](https://vector-mcp-edge.mintimate.cn/guide/deploy-verify)。
+3. 为包含部署配置的提交创建 Git 标签并推送到 CNB，触发 EdgeOne Makers 部署。部署成功后依次验证 `/api/v1/health`、`/mcp` 与 `/chat`。 [部署与验证](./guide/deploy-verify.md)
 
 ## 仓库结构
 
 | 目录或配置 | 职责 |
 | --- | --- |
 | `.cnb/pipeline/knowledge-base.yml` | 主分支推送后，通过 `knowledge:update` 对站点 Markdown 切片并建立向量索引 |
-| `.cnb/pipeline/deploy-edgeone.yml` | CNB 自动构建并部署项目到 EdgeOne Makers |
+| `.cnb/pipeline/deploy-edgeone.yml` | 推送 Git 标签后，CNB 自动构建并部署项目到 EdgeOne Makers |
 | `agents/chat/`、`agents/stop/` | 基于 OpenAI Agents SDK 与 Makers AI Gateway 的多轮会话及流式问答 Agent |
 | `cloud-functions/` | Node.js Cloud Function，提供 `/mcp` 与 `/api/v1/health` 接口 |
 | `lib/cnb-knowledge.mjs` | Agent 与 MCP 共用的 CNB 知识库检索客户端 |
