@@ -74,7 +74,7 @@ export async function onRequest(context) {
       description: 'MCP server for VitePress MCP smart search. Use POST to interact.',
       protocolVersion: PROTOCOL_VERSION,
       availableTools: tools.map(({ name, description }) => ({ name, description }))
-    }, 200, { 'Cache-Control': 'public, max-age=60' })
+    }, 200, { 'Cache-Control': 'public, max-age=60, s-maxage=1800' })
   }
   if (request.method === 'DELETE') return withCors(new Response(null, { status: 200 }))
   if (request.method !== 'POST') return json(rpcError(null, -32600, 'Method not allowed'), 405)

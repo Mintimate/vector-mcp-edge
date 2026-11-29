@@ -23,14 +23,7 @@
         <span class="status-dot" aria-hidden="true"></span>
         <span>MCP 端点：{{ mcp.text }}</span>
       </div>
-      <button
-        type="button"
-        class="status-refresh"
-        :disabled="checking"
-        @click="probeServices"
-      >
-        {{ checking ? '检测中…' : '重新检测' }}
-      </button>
+      <span v-if="cachedCheckTime" class="status-cached">缓存结果 · 获取于 {{ cachedCheckTime }}</span>
     </div>
 
     <p v-if="isStaticPreviewHint" class="static-hint">
@@ -109,9 +102,13 @@ const scenarios = [
   }
 ]
 
-const checking = ref(false)
+const PROBE_CACHE_KEY = 'vector-mcp-edge:demo-probe:v1'
+const ONLINE_CACHE_MS = 10 * 60 * 1000
+const OFFLINE_CACHE_MS = 30 * 1000
+
 const health = ref({ state: 'pending', text: '检测中…' })
 const mcp = ref({ state: 'pending', text: '检测中…' })
+const cachedCheckTime = ref('')
 
 const isStaticPreviewHint = computed(() => health.value.state === 'offline' && mcp.value.state === 'offline')
 
@@ -122,61 +119,84 @@ function triggerAsk(prompt, autoSend) {
   }))
 }
 
-async function fetchJsonWithTimeout(url, timeoutMs = 4500) {
+function isProbeStatus(result) {
+  return (result?.state === 'online' || result?.state === 'offline') && typeof result.text === 'string'
+}
+
+function restoreProbeCache() {
+  try {
+    const cached = JSON.parse(window.localStorage.getItem(PROBE_CACHE_KEY))
+    if (!Number.isFinite(cached?.checkedAt) || !isProbeStatus(cached.health) || !isProbeStatus(cached.mcp)) return false
+
+    const ttl = cached.health.state === 'online' && cached.mcp.state === 'online' ? ONLINE_CACHE_MS : OFFLINE_CACHE_MS
+    const age = Date.now() - cached.checkedAt
+    if (age < 0 || age >= ttl) return false
+
+    health.value = cached.health
+    mcp.value = cached.mcp
+    cachedCheckTime.value = new Date(cached.checkedAt).toLocaleTimeString()
+    return true
+  } catch {
+    return false
+  }
+}
+
+function saveProbeCache() {
+  try {
+    window.localStorage.setItem(PROBE_CACHE_KEY, JSON.stringify({
+      checkedAt: Date.now(),
+      health: health.value,
+      mcp: mcp.value
+    }))
+  } catch {
+    // 本地存储不可用时，仍然显示本次检测结果。
+  }
+}
+
+async function fetchJsonWithTimeout(url) {
   const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), timeoutMs)
+  const timer = setTimeout(() => controller.abort(), 4500)
   const start = performance.now()
   try {
     const res = await fetch(url, {
-      method: 'GET',
       headers: { Accept: 'application/json' },
       signal: controller.signal
     })
     const ms = Math.round(performance.now() - start)
     const contentType = res.headers.get('content-type') || ''
     if (!res.ok || !contentType.includes('application/json')) {
-      return { ok: false, status: res.status, ms, data: null }
+      return null
     }
     const data = await res.json()
-    return { ok: true, status: res.status, ms, data }
+    return { ms, data }
   } catch {
-    return { ok: false, status: 0, ms: Math.round(performance.now() - start), data: null }
+    return null
   } finally {
     clearTimeout(timer)
   }
 }
 
-async function probeServices() {
-  if (typeof window === 'undefined' || checking.value) return
-  checking.value = true
-  health.value = { state: 'pending', text: '检测中…' }
-  mcp.value = { state: 'pending', text: '检测中…' }
+onMounted(async () => {
+  if (restoreProbeCache()) return
 
-  const [healthRes, mcpRes] = await Promise.all([
-    fetchJsonWithTimeout('/api/v1/health'),
-    fetchJsonWithTimeout('/mcp')
-  ])
+  const mcpRes = await fetchJsonWithTimeout('/mcp')
+  const tools = mcpRes?.data?.availableTools
 
-  if (healthRes.ok && healthRes.data?.status === 'ok') {
-    health.value = { state: 'online', text: `运行中 (${healthRes.ms}ms)` }
-  } else {
-    health.value = { state: 'offline', text: '当前端口未挂载云函数' }
-  }
-
-  if (mcpRes.ok && Array.isArray(mcpRes.data?.availableTools)) {
+  if (Array.isArray(tools)) {
+    health.value = { state: 'online', text: '运行中（由 MCP 确认）' }
     mcp.value = {
       state: 'online',
-      text: `就绪 · ${mcpRes.data.availableTools.length} 个工具 (${mcpRes.ms}ms)`
+      text: `就绪 · ${tools.length} 个工具 (${mcpRes.ms}ms)`
     }
   } else {
     mcp.value = { state: 'offline', text: '当前端口未挂载 /mcp' }
+    const healthRes = await fetchJsonWithTimeout('/api/v1/health')
+    health.value = healthRes?.data?.status === 'ok'
+      ? { state: 'online', text: `运行中 (${healthRes.ms}ms)` }
+      : { state: 'offline', text: '未收到 /api/v1/health 的有效响应' }
   }
 
-  checking.value = false
-}
-
-onMounted(() => {
-  void probeServices()
+  saveProbeCache()
 })
 </script>
 
@@ -285,20 +305,9 @@ onMounted(() => {
   background: #f59e0b;
 }
 
-.status-refresh {
-  margin-left: auto;
-  padding: 4px 10px;
-  border-radius: 8px;
-  border: 1px solid var(--vp-c-divider);
-  background: var(--vp-c-bg);
+.status-cached {
   color: var(--vp-c-text-2);
   font-size: 12px;
-  cursor: pointer;
-}
-
-.status-refresh:hover:not(:disabled) {
-  color: var(--vp-c-brand-1);
-  border-color: var(--vp-c-brand-1);
 }
 
 .static-hint {
