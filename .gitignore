@@ -34,8 +34,7 @@ npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 
-# 包管理器锁文件（本项目使用 Yarn，忽略其他）
-package-lock.json
+# 其他包管理器的锁文件（本项目使用 npm）
 pnpm-lock.yaml
 
 # Go 构建产物

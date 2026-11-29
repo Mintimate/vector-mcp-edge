@@ -6,6 +6,11 @@ export default withMermaid(
     lang: 'zh-CN',
     title: "VitePress MCP 智能检索",
     description: "基于 CNB 知识库 + EdgeOne Makers 托管 Agent，为 VitePress 文档站点赋予 AI 语义搜索能力",
+    vite: {
+      optimizeDeps: {
+        include: ['mermaid > fastdom', 'mermaid > fastdom/extensions/fastdom-promised.js']
+      }
+    },
     srcExclude: ['**/README.md', 'DocVitePressOMR', 'slides/**'],
     sitemap: {
       hostname: 'https://vector-mcp-edge.mintimate.cn'
