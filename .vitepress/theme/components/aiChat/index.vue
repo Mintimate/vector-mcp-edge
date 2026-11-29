@@ -214,8 +214,48 @@
                       <ul class="trace-timeline">
                         <li v-for="(step, stepIndex) in message.steps" :key="stepIndex" class="trace-step">
                           <span class="step-dot" :class="step.status || 'done'" aria-hidden="true"></span>
-                          <span class="step-label">{{ step.label }}</span>
-                          <span v-if="step.detail" class="step-detail" :class="step.status">{{ step.detail }}</span>
+                          <div class="step-body">
+                            <div class="step-head">
+                              <span class="step-label">{{ step.label }}</span>
+                              <span v-if="step.detail" class="step-detail" :class="step.status">{{ step.detail }}</span>
+                            </div>
+
+                            <div v-if="step.query" class="step-query">
+                              <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <circle cx="11" cy="11" r="7" />
+                                <line x1="20" y1="20" x2="16.65" y2="16.65" />
+                              </svg>
+                              <span class="step-query-text">{{ step.query }}</span>
+                            </div>
+
+                            <div v-if="step.sources?.length" class="step-sources" aria-label="命中文档">
+                              <template v-for="(source, sourceIndex) in step.sources" :key="source.href || source.path || sourceIndex">
+                                <a
+                                  v-if="source.href"
+                                  class="step-source-chip"
+                                  :href="source.href"
+                                  :data-spa-link="source.isSpa ? 'true' : undefined"
+                                  :data-external-link="source.isSpa ? undefined : 'true'"
+                                  :target="source.isSpa ? undefined : '_blank'"
+                                  :rel="source.isSpa ? undefined : 'noopener noreferrer'"
+                                  :title="source.path || source.href"
+                                >
+                                  <svg aria-hidden="true" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                                    <polyline points="14 2 14 8 20 8" />
+                                  </svg>
+                                  <span>{{ source.title }}</span>
+                                </a>
+                                <span v-else class="step-source-chip is-static" :title="source.path || source.title">
+                                  <svg aria-hidden="true" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                                    <polyline points="14 2 14 8 20 8" />
+                                  </svg>
+                                  <span>{{ source.title }}</span>
+                                </span>
+                              </template>
+                            </div>
+                          </div>
                         </li>
                       </ul>
                     </div>
@@ -369,7 +409,7 @@ import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import PixelMascotIcon from './PixelMascotIcon.vue'
 import { useAgent } from './composables/useAgent'
 import { useChat } from './composables/useChat'
-import { useMarkdown } from './composables/useMarkdown'
+import { resolveInternalHref, useMarkdown } from './composables/useMarkdown'
 
 defineProps({
   welcomeMessage: {
@@ -440,17 +480,44 @@ function hasTraceError(message) {
     message.steps.some(step => step.status === 'error' || step.status === 'interrupted')
 }
 
+function truncateText(text, maxLength = 24) {
+  if (typeof text !== 'string') return ''
+  const normalized = text.trim().replace(/\s+/g, ' ')
+  return normalized.length > maxLength ? `${normalized.slice(0, maxLength)}…` : normalized
+}
+
+function countUniqueSources(message) {
+  const seen = new Set()
+  for (const step of message.steps) {
+    if (!Array.isArray(step.sources)) continue
+    for (const source of step.sources) {
+      seen.add(source.href || source.path || source.title)
+    }
+  }
+  return seen.size
+}
+
 function traceLabel(message) {
   if (message.status === 'streaming') {
     if (message.text) return '正在生成回答…'
     const active = message.steps.findLast(step => step.status === 'active')
+    if (active?.query) return `${active.label}：“${truncateText(active.query, 22)}”…`
     return active ? `${active.label}…` : '正在思考与整理…'
   }
   if (message.status === 'stopped') return '已停止处理'
   if (message.status === 'error') return '处理失败'
-  const toolStep = message.steps.findLast(step => step.detail)
-  if (toolStep) return `${toolStep.label} · ${toolStep.detail}`
-  return `已完成处理（${message.steps.length} 步）`
+  const toolSteps = message.steps.filter(step => step.type === 'tool' && step.detail)
+  const uniqueDocs = countUniqueSources(message)
+  if (toolSteps.length > 1 && uniqueDocs > 0) {
+    return `已检索 ${toolSteps.length} 次 · 参考 ${uniqueDocs} 篇文档`
+  }
+  const lastTool = toolSteps.at(-1)
+  if (lastTool) {
+    return uniqueDocs > 0
+      ? `${lastTool.label} · ${lastTool.detail}（${uniqueDocs} 篇文档）`
+      : `${lastTool.label} · ${lastTool.detail}`
+  }
+  return '已完成分析'
 }
 
 function toggleTrace(message) {
@@ -582,25 +649,90 @@ function toolLabel(name) {
   return name === 'query_knowledge_base' ? '检索 CNB 知识库' : '调用 Agent 工具'
 }
 
+function resolveTraceSourceLink(rawUrl) {
+  if (typeof rawUrl !== 'string' || !rawUrl.trim()) return null
+  const internalPath = resolveInternalHref(rawUrl)
+  if (internalPath) return { href: internalPath, isSpa: true }
+  const trimmed = rawUrl.trim()
+  if (/^https?:\/\//i.test(trimmed)) return { href: trimmed, isSpa: false }
+  return null
+}
+
+function normalizeTraceSources(rawSources) {
+  if (!Array.isArray(rawSources)) return []
+  const seen = new Set()
+  const sources = []
+  for (const item of rawSources) {
+    if (!item || typeof item !== 'object') continue
+    const title = typeof item.title === 'string' && item.title.trim() ? item.title.trim() : ''
+    const path = typeof item.path === 'string' && item.path.trim() ? item.path.trim() : ''
+    const link = resolveTraceSourceLink(item.url)
+    const displayTitle = title || path
+    if (!displayTitle) continue
+    const key = (link?.href || path || displayTitle).toLowerCase()
+    if (seen.has(key)) continue
+    seen.add(key)
+    sources.push({
+      title: displayTitle,
+      path,
+      href: link?.href || '',
+      isSpa: Boolean(link?.isSpa)
+    })
+  }
+  return sources
+}
+
+function finishActiveThinking(message) {
+  for (const step of message.steps) {
+    if (step.type === 'thinking' && step.status === 'active') {
+      step.status = 'done'
+    }
+  }
+}
+
 function applyEvent(message, event) {
   switch (event.type) {
     case 'thinking':
-      message.steps.push({ label: event.content || '正在分析问题', status: 'done' })
+      finishActiveThinking(message)
+      message.steps.push({ type: 'thinking', label: event.content || '正在分析问题', status: 'active' })
       if (!message.traceToggled) message.traceOpen = true
       break
-    case 'tool_call':
-      message.steps.push({ name: event.name, label: toolLabel(event.name), status: 'active' })
+    case 'tool_call': {
+      finishActiveThinking(message)
+      const query = typeof event.query === 'string' ? event.query.trim() : ''
+      message.steps.push({
+        type: 'tool',
+        callId: typeof event.call_id === 'string' ? event.call_id : undefined,
+        name: event.name,
+        label: toolLabel(event.name),
+        query,
+        sources: [],
+        status: 'active'
+      })
       if (!message.traceToggled) message.traceOpen = true
       break
+    }
     case 'tool_result': {
-      const step = message.steps.findLast(item => item.name === event.name && item.status === 'active')
-      const result = { status: event.status || 'ok', detail: event.content }
+      finishActiveThinking(message)
+      const step = (typeof event.call_id === 'string' && event.call_id
+        ? message.steps.findLast(item => item.callId === event.call_id)
+        : undefined) ?? message.steps.findLast(item => item.name === event.name && item.status === 'active')
+      const query = typeof event.query === 'string' ? event.query.trim() : ''
+      const sources = normalizeTraceSources(event.sources)
+      const result = {
+        type: 'tool',
+        status: event.status || 'ok',
+        detail: event.content,
+        ...(query ? { query } : {}),
+        ...(sources.length ? { sources } : {})
+      }
       if (step) Object.assign(step, result)
-      else message.steps.push({ label: toolLabel(event.name), ...result })
+      else message.steps.push({ name: event.name, label: toolLabel(event.name), ...result })
       break
     }
     case 'ai_response':
       if (typeof event.content === 'string') {
+        finishActiveThinking(message)
         if (!message.text && !message.traceToggled) message.traceOpen = false
         if (event.content) {
           const now = performance.now()
@@ -679,8 +811,12 @@ async function sendMessage(prompt) {
     message.metrics.finishedAt = performance.now()
     for (const step of message.steps) {
       if (step.status === 'active') {
-        step.status = 'interrupted'
-        step.detail = '已中断'
+        if (message.status === 'done') {
+          step.status = 'done'
+        } else {
+          step.status = 'interrupted'
+          step.detail = '已中断'
+        }
       }
     }
     isLoading.value = false
