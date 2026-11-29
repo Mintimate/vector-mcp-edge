@@ -1,6 +1,6 @@
-# 构建并部署到 EdgeOne Makers
-main:
-  push:
+# 推送标签时构建并部署到 EdgeOne Makers
+$:
+  tag_push:
     - name: "构建产物"
       imports:
         - https://cnb.cool/Mintimate/secret/-/blob/main/vector-mcp-edge.yaml

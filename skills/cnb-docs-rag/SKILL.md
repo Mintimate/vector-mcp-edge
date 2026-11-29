@@ -25,7 +25,7 @@ CNB 仓库中的文档由流水线切片、向量化并写入索引。运行中�
 优先使用已安装的专项 Skill。缺少时，根据任务提示安装具体的 Skill，或直接参阅下文的教程和平台文档。安装器会按技能目录分发文件，目标项目的日常运行由其代码和部署配置负责。
 
 ```bash
-npx skills add https://cnb.cool/shenzhen/lecturer/vector-mcp-edge.git \
+npx skills add https://cnb.cool/shenzhen/lecturer/vector-mcp-edge/-/tree/main/skills \
   --skill cnb-docs-index --skill cnb-rag-makers
 ```
 

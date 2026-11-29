@@ -379,7 +379,7 @@ title: 服务部署在哪里
 
   <div class="mt-3 text-sm text-gray-400 space-y-1">
     <div>零服务器 🎉</div><div>Cloud Function + Agent 🚀</div><div>全球边缘网络 🌍</div>
-    <div>延迟 < 50ms ⚡</div><div>自动扩缩容 📈</div><div>Git 推送即部署 🔄</div>
+    <div>延迟 < 50ms ⚡</div><div>自动扩缩容 📈</div><div>自动化部署 🔄</div>
   </div>
 
   **完美方案 ✨** {.text-green-400.mt-3}
@@ -420,7 +420,7 @@ title: 服务部署在哪里
 <div class="flex items-center gap-4 p-4 rounded-2xl bg-gradient-to-r from-amber-500/5 to-transparent border border-amber-500/20">
   <div class="text-4xl">🚀</div>
   <div>
-    <div class="text-lg font-bold text-amber-400">Git Push 即部署</div>
+    <div class="text-lg font-bold text-amber-400">自动化部署</div>
     <div class="text-gray-400 text-sm mt-1">自动构建、部署、分发到全球节点，零运维</div>
   </div>
 </div>
@@ -646,7 +646,7 @@ layout: center
   <div class="text-gray-500 mb-2">用户提问：</div>
   <div class="text-white">"怎么部署到 EdgeOne？"</div>
   <div class="text-gray-500 mt-3 mb-2">AI 回答：</div>
-  <div class="text-green-300">"根据文档，你需要先在 edgeone.json 中配置构建命令，然后通过 Git 推送触发自动部署..."</div>
+  <div class="text-green-300">"根据文档，你需要先在 edgeone.json 中配置构建命令，再把发布标签推送到 CNB，触发 EdgeOne Makers 部署。"</div>
 </div>
 
 网页右上角 AI 助手，实时流式回答 ✨
@@ -682,7 +682,7 @@ layout: center
 
 <div class="p-6 rounded-2xl bg-green-500/10 border border-green-500/30 text-center w-48">
   <div class="text-3xl mb-2">🚀</div>
-  <div class="font-bold text-green-400">Git Push</div>
+  <div class="font-bold text-green-400">推送 Git 标签</div>
   <div class="text-xs text-gray-500 mt-1">自动部署上线</div>
 </div>
 
