@@ -8,6 +8,25 @@ const MAX_AGENT_TURNS = MAX_KNOWLEDGE_SEARCHES + 1;
 // Makers turns the SDK's trace events into spans on the request trace.
 const runner = new Runner({ traceIncludeSensitiveData: false });
 
+function extractToolCallDetails(rawItem: unknown): { callId?: string; name: string; query?: string } {
+  if (!rawItem || typeof rawItem !== 'object') return { name: KNOWLEDGE_TOOL_NAME };
+  const record = rawItem as Record<string, unknown>;
+  const callId = typeof record.callId === 'string' && record.callId ? record.callId : undefined;
+  const name = typeof record.name === 'string' && record.name ? record.name : KNOWLEDGE_TOOL_NAME;
+  let query: string | undefined;
+  if (typeof record.arguments === 'string' && record.arguments.trim()) {
+    try {
+      const parsed = JSON.parse(record.arguments);
+      if (parsed && typeof parsed.query === 'string' && parsed.query.trim()) {
+        query = parsed.query.trim();
+      }
+    } catch {
+      // Ignore malformed JSON arguments when building trace metadata.
+    }
+  }
+  return { callId, name, query };
+}
+
 const INSTRUCTIONS = `You are the documentation assistant for vector-mcp-edge.
 
 - Scope: CNB knowledge bases, document RAG, MCP, VitePress, and deploying this repository to EdgeOne Makers.
@@ -78,10 +97,26 @@ export async function onRequestPost(context: any) {
           sentAnswer = true;
           yield sseEvent({ type: 'ai_response', content: event.data.delta });
         } else if (event.type === 'run_item_stream_event' && event.item.type === 'tool_call_item') {
-          yield sseEvent({ type: 'tool_call', name: KNOWLEDGE_TOOL_NAME });
+          const { callId, name, query } = extractToolCallDetails(event.item.rawItem);
+          yield sseEvent({
+            type: 'tool_call',
+            name,
+            ...(callId ? { call_id: callId } : {}),
+            ...(query ? { query } : {}),
+          });
         } else if (event.type === 'run_item_stream_event' && event.item.type === 'tool_call_output_item' && event.item.rawItem.type === 'function_call_result') {
-          const summary = knowledgeResults.get(event.item.rawItem.callId) ?? { status: 'error', content: '检索未执行' };
-          yield sseEvent({ type: 'tool_result', name: KNOWLEDGE_TOOL_NAME, ...summary });
+          const callId = event.item.rawItem.callId;
+          const summary = knowledgeResults.get(callId) ?? { status: 'error', content: '检索未执行' };
+          yield sseEvent({
+            type: 'tool_result',
+            name: KNOWLEDGE_TOOL_NAME,
+            ...(callId ? { call_id: callId } : {}),
+            ...summary,
+          });
+          const nextStage = summary.status === 'ok'
+            ? (knowledgeResults.size >= MAX_KNOWLEDGE_SEARCHES ? '正在结合检索结果整理回答' : '正在阅读检索结果')
+            : '正在整理回答';
+          yield sseEvent({ type: 'thinking', content: nextStage });
         }
       }
 

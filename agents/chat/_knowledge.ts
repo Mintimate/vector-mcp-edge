@@ -9,10 +9,19 @@ import type { AgentEnv } from '../_model';
 
 export const KNOWLEDGE_TOOL_NAME = 'query_knowledge_base';
 export const MAX_KNOWLEDGE_SEARCHES = 2;
+const MAX_SUMMARY_SOURCES = 5;
+
+export type KnowledgeSource = {
+  title: string;
+  url?: string;
+  path?: string;
+};
 
 export type KnowledgeSummary = {
   status: 'ok' | 'empty' | 'error';
   content: string;
+  query?: string;
+  sources?: KnowledgeSource[];
 };
 
 export function createKnowledgeTool(
@@ -34,22 +43,23 @@ export function createKnowledgeTool(
       searches += 1;
       const callId = details?.toolCall?.callId;
       const topK = top_k ?? 5;
+      const queryText = query.trim();
       try {
         const payload = await queryKnowledgeBase({
           url: env.CNB_KNOWLEDGE_BASE_URL,
           token: env.CNB_KNOWLEDGE_BASE_TOKEN,
-          query,
+          query: queryText,
           topK,
           signal,
         });
-        const hits = collectItems(payload).flatMap(item => {
+        const rawHits = collectItems(payload).flatMap(item => {
           if (!isRecord(item)) return [];
           const content = firstString(item, ['chunk', 'content', 'text', 'pageContent', 'page_content']);
           if (!content) return [];
           const metadata = isRecord(item.metadata) ? item.metadata : {};
           const rawSource = firstString(metadata, ['url', 'source']) || firstString(item, ['url', 'source']);
           const rawPath = firstString(metadata, ['path']) || firstString(item, ['path']);
-          const { title } = extractKnowledgeTitle({ item, metadata, content, path: rawPath });
+          const { title, rank } = extractKnowledgeTitle({ item, metadata, content, path: rawPath });
           const url = resolveKnowledgeSourceUrl({
             url: rawSource,
             path: rawPath,
@@ -59,26 +69,58 @@ export function createKnowledgeTool(
           });
           return [{
             title,
+            rank,
             url,
+            path: rawPath,
             content: content.slice(0, 1800),
           }];
         }).slice(0, topK);
 
-        if (!hits.length) {
-          onResult(callId, { status: 'empty', content: '没有检索到相关文档' });
+        if (!rawHits.length) {
+          onResult(callId, { status: 'empty', content: '没有检索到相关文档', query: queryText, sources: [] });
           return 'No matching documentation was found.';
         }
 
-        onResult(callId, { status: 'ok', content: `已找到 ${hits.length} 条文档片段` });
-        return JSON.stringify(hits);
+        const sources = dedupeSources(rawHits).slice(0, MAX_SUMMARY_SOURCES);
+        onResult(callId, {
+          status: 'ok',
+          content: `已找到 ${rawHits.length} 条文档片段`,
+          query: queryText,
+          sources,
+        });
+        return JSON.stringify(rawHits.map(({ title, url, content }) => ({ title, url, content })));
       } catch (error) {
         signal.throwIfAborted();
         console.error('[agent/chat] CNB search failed', error instanceof Error ? error.name : 'Unknown error');
-        onResult(callId, { status: 'error', content: '知识库查询失败' });
+        onResult(callId, { status: 'error', content: '知识库查询失败', query: queryText });
         return 'CNB knowledge retrieval failed. Tell the user that documentation could not be verified.';
       }
     },
   });
+}
+
+function dedupeSources(
+  hits: Array<{ title: string; rank: number; url?: string; path?: string }>,
+): KnowledgeSource[] {
+  const byKey = new Map<string, { source: KnowledgeSource; rank: number }>();
+  for (const hit of hits) {
+    const key = (hit.url || hit.path || hit.title).toLowerCase();
+    const existing = byKey.get(key);
+    if (!existing) {
+      byKey.set(key, {
+        rank: hit.rank,
+        source: {
+          title: hit.title,
+          ...(hit.url ? { url: hit.url } : {}),
+          ...(hit.path ? { path: hit.path } : {}),
+        },
+      });
+    } else if (hit.rank < existing.rank) {
+      existing.rank = hit.rank;
+      existing.source.title = hit.title;
+    }
+  }
+  return Array.from(byKey.values(), entry => entry.source);
 }
 
 function collectItems(value: unknown): unknown[] {
