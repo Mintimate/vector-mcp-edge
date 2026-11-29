@@ -1,8 +1,8 @@
 # 架构全景图
 
-本项目以 **CNB 知识库为统一检索底座**，在 EdgeOne Makers 中分别托管标准 MCP 服务与网页端 Agent。
+CNB 负责索引文档和查询片段。同一份知识库可供 Makers 托管 Agent、自有后端或 MCP 工具访问。文档站通过问答服务获得回答和来源。
 
-## 当前架构
+## 本站的 Makers 托管方案
 
 ```mermaid
 flowchart TB
@@ -46,3 +46,7 @@ flowchart TB
 ## 为什么这样拆分
 
 MCP 是面向外部客户端的协议入口，路径级 Node Function 不会接管静态站点路由；网页问答需要模型、会话与流式运行，放进 Makers Agent 能直接使用平台托管能力。两者共享 CNB 知识库，但各自只有一个明确职责。
+
+## 自有后端方案
+
+文档站保留原有托管。已有 Agent 可以把 CNB 接为检索工具，也可以由服务端先检索再调用模型，将答案和来源返回浏览器。纯静态站点可接独立服务。 [自有后端接入](../guide/self-hosted-agent) · [选择接入路线](../guide/getting-started)

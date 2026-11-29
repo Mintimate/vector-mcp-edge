@@ -1,37 +1,18 @@
 # 托管到 CNB 平台
 
-CNB 托管项目代码，并在文档变化后构建向量索引。Makers 部署静态网站、Node Cloud Function 和 Agent。
+先把待索引的文档源文件放进 CNB 仓库。这个仓库和后续问答服务通过 CNB 知识库 API 连接，网站可以继续使用现有托管平台。
 
-## 创建仓库
+## 确认仓库信息
 
-在 CNB 创建仓库，将 `origin` 指向仓库地址，再推送本地的默认分支。下列命令适用于已初始化 Git 的项目。 [CNB](https://cnb.cool/)
+已有 CNB 仓库时，使用它的仓库 slug 和默认分支。例如 `https://cnb.cool/your-group/my-docs` 对应 slug `your-group/my-docs`。知识库查询地址以该 slug 为路径。
+
+已有其他 Git 远端时，可以在 CNB 新建仓库，添加一个单独的 Git 远端。以下示例假定目标默认分支为 `main`，推送前确认本地提交内容与目标仓库。 [CNB](https://cnb.cool/)
 
 ```bash
-git remote add origin https://cnb.cool/<组织或仓库组>/<仓库名>.git
-git push -u origin main
+git remote add cnb https://cnb.cool/your-group/my-docs.git
+git push cnb HEAD:main
 ```
 
-如果项目已有 `origin`，先用 `git remote -v` 确认地址。复用本仓库时，按你的项目修改 `.cnb.yml` 引用的部署和镜像同步配置。 [部署与验证](./deploy-verify)
+复用本站仓库时，检查 `.cnb.yml` 里的部署、密钥仓库和镜像同步引用，按你的项目选择所需流程。 [本站 Makers 部署流程](./deploy-verify)
 
-## 确认项目入口
-
-下列配置让 Makers 用 npm 锁文件构建，部署 VitePress 的静态产物，并启用 OpenAI Agents SDK 运行时。完整配置见仓库根目录的 `edgeone.json`。 [Makers 项目配置](https://pages.edgeone.ai/document/edgeone-json)
-
-```json
-{
-  "name": "my-docs",
-  "devCommand": "npm run dev --",
-  "buildCommand": "npm run build",
-  "installCommand": "npm ci",
-  "outputDirectory": ".vitepress/dist",
-  "nodeVersion": "24.11.0",
-  "agents": {
-    "framework": "openai-agents-sdk",
-    "externalNodeModules": ["openai", "@openai/agents"]
-  }
-}
-```
-
-保留提交到仓库的 `package-lock.json`，让 CNB 和 Makers 安装同一套依赖。
-
-接下来配置 [知识库向量化](./knowledge-base)，先确认 CNB 能召回文档片段。
+下一步是 [配置知识库向量化](./knowledge-base)，先检查 CNB 能否召回文档片段。

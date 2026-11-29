@@ -4,7 +4,7 @@ layout: home
 hero:
   name: "VitePress MCP 智能检索"
   text: "为文档站点赋予 AI 语义搜索能力"
-  tagline: 使用 CNB 向量检索和 EdgeOne Makers 托管 Agent
+  tagline: CNB 向量索引，支持 Makers 托管 Agent 与自有后端
   image:
     src: /favicon.svg
     alt: VitePress MCP 智能检索
@@ -19,7 +19,7 @@ hero:
 features:
   - icon: 🎯
     title: 手把手搭建教程
-    details: 从 CNB 向量化到发布 VitePress、MCP 和网页 Agent，逐步验证完整链路。
+    details: 先验证 CNB 文档召回，再选择 Makers 托管或自有后端，完成带来源的网页问答。
   - icon: 🧠
     title: CNB 知识库一键向量化
     details: push 即触发自动分块、Embedding、索引构建，无需自建向量数据库，一行配置即可实现文档语义检索。

@@ -11,7 +11,7 @@ export default withMermaid(
         include: ['mermaid > fastdom', 'mermaid > fastdom/extensions/fastdom-promised.js']
       }
     },
-    srcExclude: ['**/README.md', 'DocVitePressOMR', 'slides/**'],
+    srcExclude: ['**/README.md', 'DocVitePressOMR', 'slides/**', 'skills/**'],
     sitemap: {
       hostname: 'https://vector-mcp-edge.mintimate.cn'
     },
@@ -86,12 +86,18 @@ export default withMermaid(
             ]
           },
           {
-            text: '主线教程',
+            text: 'CNB 知识库',
             items: [
               { text: '托管到 CNB', link: '/guide/deploy-cnb' },
-              { text: '知识库向量化', link: '/guide/knowledge-base' },
-              { text: 'Makers 与 Agent', link: '/guide/cloud-function' },
-              { text: '部署与验证', link: '/guide/deploy-verify' }
+              { text: '知识库向量化', link: '/guide/knowledge-base' }
+            ]
+          },
+          {
+            text: '接入问答服务',
+            items: [
+              { text: 'Makers 托管 Agent', link: '/guide/cloud-function' },
+              { text: 'Makers 部署与验证', link: '/guide/deploy-verify' },
+              { text: '自有后端接入', link: '/guide/self-hosted-agent' }
             ]
           },
           {

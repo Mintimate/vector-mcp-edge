@@ -1,4 +1,6 @@
-# 部署与验证
+# Makers 部署与验证
+
+这是 [Makers 托管 Agent](./cloud-function) 路线的发布步骤。自有后端部署后可按 [问答 API 示例](./self-hosted-agent#用-node-js-跑一个最小示例) 验证自己的端点。
 
 ## 配置 Makers 项目
 
@@ -12,16 +14,16 @@
 
 ### 手动部署
 
-在已关联的 Makers 项目目录运行：
+在已关联的 Makers 项目目录运行预览部署：
 
 ```bash
 npm ci
-npm run deploy:makers -- --platform skill-unknown
+npm run deploy:makers -- -e preview --platform skill-unknown
 ```
 
-在 Makers CLI 输出中确认部署域名，再执行以下检查。 [Makers Agent 快速开始](https://pages.edgeone.ai/document/agents-quick-start)
+打开 CLI 输出的完整预览链接，用网页助手确认实际检索和生成都成功。Preview 可能需要通过签名访问验证，终端检查应使用已有访问权限的测试域名或按环境配置携带授权。确认 Preview 的网关与 CNB 变量作用域正确后，再按项目的发布流程部署生产。 [Makers CLI](https://pages.edgeone.ai/document/edgeone-cli) · [Makers Agent 快速开始](https://pages.edgeone.ai/document/agents-quick-start)
 
-## 验证 Cloud Function 和 MCP
+## 验证 Cloud Function 和 MCP（如已启用）
 
 ```bash
 SITE='https://<你的域名>'
@@ -47,7 +49,7 @@ curl -N "$SITE/chat" \
   -d '{"message":"这个项目的 MCP 如何部署？"}'
 ```
 
-查找 `tool_call`、`tool_result`、`ai_response` 和最终的 `[DONE]`。在第二次请求中沿用同一个 ID，可验证回答是否继承前文。请求还在生成时，在另一终端发出停止请求：
+对能命中已知文档的问题，检查 `tool_call` 和成功的 `tool_result`，确认 `ai_response` 引用了可打开的预期来源，并以 `[DONE]` 结束。在第二次请求中沿用同一个 ID，可检查回答是否继承前文。请求还在生成时，可在另一终端发出停止请求：
 
 ```bash
 curl -fsS "$SITE/stop" \
