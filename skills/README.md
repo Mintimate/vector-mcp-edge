@@ -7,7 +7,7 @@
 一键全局安装本目录中的所有 Skills。
 
 ```bash
-npx --yes skills add https://cnb.cool/shenzhen/lecturer/vector-mcp-edge/-/tree/main/skills --skill '*' -g -y
+npx --yes skills add https://cnb.cool/shenzhen/lecturer/vector-mcp-edge/-/tree/main/skills -g -y
 ```
 
 安装到当前项目时，去掉 `-g`。已有问答接口时，可在文档项目中单独安装前端 Skill。用 `--agent` 可指定目标 Agent。 [Skills CLI](https://github.com/vercel-labs/skills/blob/main/docs/commands.md)

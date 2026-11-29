@@ -42,7 +42,7 @@
 一键全局安装本仓库的 RAG 总入口和六个专项 Skill。
 
 ```bash
-npx --yes skills add https://cnb.cool/shenzhen/lecturer/vector-mcp-edge/-/tree/main/skills --skill '*' -g -y
+npx --yes skills add https://cnb.cool/shenzhen/lecturer/vector-mcp-edge/-/tree/main/skills -g -y
 ```
 
 查看技能清单、按需安装命令和使用示例。 [Skills 目录](./skills)
