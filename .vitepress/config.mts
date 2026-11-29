@@ -79,43 +79,51 @@ export default withMermaid(
         ],
         '/guide/': [
           {
-            text: '开始这里',
+            text: '开始之前',
             items: [
-              { text: '搭建教程', link: '/guide/' },
-              { text: '快速开始', link: '/guide/getting-started' }
+              { text: '搭建总览与路线选择', link: '/guide/' },
+              { text: '用 AI Skills 自动接入', link: '/guide/skills-setup' },
+              { text: '快速开始：跑通本模板', link: '/guide/getting-started' }
             ]
           },
           {
-            text: 'CNB 知识库',
+            text: '第一步：准备 CNB 知识库',
             items: [
-              { text: '托管到 CNB', link: '/guide/deploy-cnb' },
-              { text: '知识库向量化', link: '/guide/knowledge-base' }
+              { text: '1. 托管文档到 CNB', link: '/guide/deploy-cnb' },
+              { text: '2. 向量化配置与检索验证', link: '/guide/knowledge-base' }
             ]
           },
           {
-            text: '接入问答服务',
+            text: '路线 A：EdgeOne Makers 一体化托管',
             items: [
-              { text: 'Makers 托管 Agent', link: '/guide/cloud-function' },
-              { text: 'Makers 部署与验证', link: '/guide/deploy-verify' },
-              { text: '自有后端接入', link: '/guide/self-hosted-agent' }
+              { text: 'A1. 配置托管 Agent 与本地联调', link: '/guide/cloud-function' },
+              { text: 'A2. 接入 MCP 端点（可选）', link: '/guide/makers-mcp' },
+              { text: 'A3. 集成网页端 AI 助手', link: '/guide/ai-assistant' },
+              { text: 'A4. 部署上线与全链路验收', link: '/guide/deploy-verify' }
             ]
           },
           {
-            text: '历史教程（已归档）',
+            text: '路线 B：自有后端接入',
+            items: [
+              { text: 'B1. 服务端接入 CNB RAG', link: '/guide/self-hosted-agent' },
+              { text: 'B2. 前端对接自有问答接口', link: '/guide/self-hosted-frontend' }
+            ]
+          },
+          {
+            text: '进阶与维护',
+            items: [
+              { text: '扩展 MCP 与 Agent 工具', link: '/guide/extend-tools' },
+              { text: '最佳实践', link: '/guide/best-practices' },
+              { text: '故障排查', link: '/guide/troubleshooting' },
+              { text: '常见问题 FAQ', link: '/guide/faq' },
+              { text: '术语表', link: '/guide/glossary' }
+            ]
+          },
+          {
+            text: '历史归档',
             collapsed: true,
             items: [
-              { text: 'JS Edge Function 实现 MCP', link: '/guide/mcp-server' }
-            ]
-          },
-          {
-            text: '实战与维护',
-            items: [
-              { text: '扩展更多 MCP 工具', link: '/guide/extend-tools' },
-              { text: '配置网页端 AI 助手', link: '/guide/ai-assistant' },
-              { text: '最佳实践', link: '/guide/best-practices' },
-              { text: '常见问题 FAQ', link: '/guide/faq' },
-              { text: '故障排查', link: '/guide/troubleshooting' },
-              { text: '术语表', link: '/guide/glossary' }
+              { text: 'JS Edge Function 实现 MCP（已归档）', link: '/guide/mcp-server' }
             ]
           }
         ]
