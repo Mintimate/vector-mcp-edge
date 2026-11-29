@@ -768,17 +768,36 @@ function onGlobalKeydown(event) {
   }
 }
 
+function onExternalAsk(event) {
+  const detail = event?.detail ?? {}
+  const prompt = typeof detail.prompt === 'string' ? detail.prompt.trim() : ''
+  const autoSend = Boolean(detail.autoSend)
+  openChat()
+  if (!prompt) return
+  if (autoSend && !isLoading.value && !isStopping.value) {
+    void sendMessage(prompt)
+  } else {
+    inputMessage.value = prompt
+    nextTick(() => {
+      resizeTextarea()
+      textareaRef.value?.focus({ preventScroll: true })
+    })
+  }
+}
+
 onMounted(() => {
   isMounted.value = true
   mobileQuery = window.matchMedia('(max-width: 639px)')
   isMobile.value = mobileQuery.matches
   mobileQuery.addEventListener('change', syncMobile)
   window.addEventListener('keydown', onGlobalKeydown)
+  window.addEventListener('vector-mcp-edge:ask-ai', onExternalAsk)
 })
 
 onUnmounted(() => {
   mobileQuery?.removeEventListener('change', syncMobile)
   window.removeEventListener('keydown', onGlobalKeydown)
+  window.removeEventListener('vector-mcp-edge:ask-ai', onExternalAsk)
   void stopAgent()
 })
 </script>
