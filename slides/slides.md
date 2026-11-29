@@ -286,8 +286,8 @@ main:
     - name: "向量化数据"
       stages:
         - name: build knowledge base
-          image: cnbcool/knowledge-base
-          settings:
+          type: knowledge:update
+          options:
             include: "**/**.md"
 ```
 
@@ -595,7 +595,7 @@ flowchart LR
   <div class="text-2xl">⚡</div>
   <div class="flex-1">
     <strong>为什么用 EdgeOne？</strong>
-    <span class="text-gray-400 text-sm ml-2">零服务器、全球加速、Go 原生支持，Git Push 即部署</span>
+    <span class="text-gray-400 text-sm ml-2">同项目托管文档、Node Cloud Function 与 Agent</span>
   </div>
 </div>
 

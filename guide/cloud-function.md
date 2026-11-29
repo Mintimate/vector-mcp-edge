@@ -1,139 +1,60 @@
 # EdgeOne Makers 与托管 Agent
 
-本教程将 VitePress、标准 MCP Cloud Function 和网页问答 Agent 一起部署到 EdgeOne Makers。
+将 VitePress、MCP Cloud Function 和网页问答 Agent 一起部署到 EdgeOne Makers。外部 AI 客户端连接 `/mcp`，网页客户端连接 `/chat`。这两条入口使用相同的 CNB 知识库。
 
 ## 项目结构
 
-```text
-agents/
-├── _model.ts                 # AI Gateway 模型
-├── _shared.ts                # SSE、JSON 响应工具
-├── chat/
-│   ├── index.ts              # POST /chat
-│   └── _knowledge.ts         # CNB 知识库 Agent Tool
-└── stop/
-    └── index.ts              # POST /stop
+| 文件 | 职责 |
+| --- | --- |
+| `agents/chat/index.ts` | `POST /chat`，调用模型和检索工具并流式返回答案 |
+| `agents/stop/index.ts` | `POST /stop`，中止当前会话的运行 |
+| `agents/_model.ts` | 配置 OpenAI 兼容网关和模型 |
+| `agents/chat/_knowledge.ts` | 定义 Agent 的检索工具与结果展示 |
+| `cloud-functions/mcp.js` | MCP Streamable HTTP 协议与工具分发 |
+| `cloud-functions/api/v1/health.js` | 检查 Cloud Function 可用性 |
+| `lib/cnb-knowledge.mjs` | 发起带 Bearer 鉴权的 CNB 查询 |
 
-cloud-functions/
-├── mcp.js                    # /mcp：MCP Streamable HTTP
-└── api/v1/health.js          # /api/v1/health
-```
-
-`agents/` 负责模型推理；`cloud-functions/` 负责不含模型调用的路径级 MCP 协议服务。Makers 会根据文件目录自动注册路由，不要手工维护 `.edgeone/agent-node/config.json`。
-
-## 安装依赖
-
-```bash
-npm install @openai/agents openai zod
-```
-
-`edgeone.json` 必须声明 Agent 框架：
-
-```json
-{
-  "buildCommand": "npm run build",
-  "outputDirectory": ".vitepress/dist",
-  "agents": {
-    "framework": "openai-agents-sdk",
-    "externalNodeModules": ["openai", "@openai/agents"]
-  }
-}
-```
+Makers 根据 `agents/` 和 `cloud-functions/` 下的文件注册路由。`edgeone.json` 声明 `agents.framework: "openai-agents-sdk"`、Node.js 24.11.0 和 VitePress 构建产物目录。 [Makers Agent 概览](https://pages.edgeone.ai/document/agents) · [edgeone.json](https://pages.edgeone.ai/document/edgeone-json)
 
 ## 配置环境变量
 
-```env
-AI_GATEWAY_API_KEY=
-AI_GATEWAY_BASE_URL=
-AI_GATEWAY_MODEL=
-CNB_KNOWLEDGE_BASE_URL=
-CNB_KNOWLEDGE_BASE_TOKEN=
-```
+| 变量 | 用途 |
+| --- | --- |
+| `CNB_KNOWLEDGE_BASE_URL` | `https://api.cnb.cool/<仓库 slug>/-/knowledge/base/query` |
+| `CNB_KNOWLEDGE_BASE_TOKEN` | 具有目标仓库读取权限的 CNB 令牌 |
+| `AI_GATEWAY_API_KEY` | Makers Models 或兼容网关密钥 |
+| `AI_GATEWAY_BASE_URL` | OpenAI 兼容网关基础地址 |
+| `AI_GATEWAY_MODEL` | 可选，默认 `@makers/deepseek-v4-flash` |
 
-AI Gateway 的 key 与 base URL 由 Makers 自动配置。部署前设置 CNB 变量：
+在 Makers 项目的环境变量中设置 CNB 的两个业务变量。已声明 Agent 框架的部署项目可以使用 Makers 自动注入的网关配置，也可以提供兼容网关。本地联调需把可用的配置写入从 `.env.example` 复制出的 `.env`。 [Makers Models 接入](https://pages.edgeone.ai/document/makers-models-integration)
 
-```bash
-PAGES_SOURCE=skills edgeone makers env set CNB_KNOWLEDGE_BASE_URL \
-  'https://api.cnb.cool/<用户名>/<仓库组>/<仓库名>/-/knowledge/base/query'
-PAGES_SOURCE=skills edgeone makers env set CNB_KNOWLEDGE_BASE_TOKEN '<CNB Token>'
-```
+## Agent 处理流程
 
-本地开发可从远端拉取变量：
+1. 运行时从 `makers-conversation-id` 解析会话 ID，通过 `context.store.openaiSession(conversationId)` 为 SDK 提供历史。
+2. Agent 按问题选择是否调用 `query_knowledge_base`。工具在每次请求中最多向 CNB 发起一次检索。匹配到的片段和来源地址作为回答依据。
+3. SDK 在最多 3 轮内完成模型与工具交互。SSE 返回处理阶段、检索结果摘要和答案增量，停止或断开时将中止信号传给 SDK 和 CNB 请求。
 
-```bash
-PAGES_SOURCE=skills edgeone makers link
-PAGES_SOURCE=skills edgeone makers env pull
-```
+Oh My Rime 用 Go 云函数转发文档站请求到一个独立的 Agent 项目。本项目的文档站直接调用同一 Makers 项目中的 Agent。 [网页端助手调用](./ai-assistant)
 
-## Agent 关键点
+## 本地联调
 
-`agents/chat/index.ts` 使用固定入口：
-
-```ts
-export async function onRequest(context: any) {
-  const message = context.request.body?.message
-  const conversationId = context.conversation_id
-  const signal = context.request.signal
-  // Agent + tool + session + SSE
-}
-```
-
-实现遵循以下约定：
-
-- 环境变量只从 `context.env` 读取。
-- 会话使用 `context.store.openaiSession(conversationId)`。
-- 模型通过 Makers `AI_GATEWAY_*` 访问。
-- 工具循环最多 4 轮，并传入 `AbortSignal`。
-- SSE 每 5 秒心跳，包含 `X-Accel-Buffering: no`，结束发送 `[DONE]`。
-- `/stop` handler 从 body 读取目标 `conversation_id`；当前 Makers runtime 还要求请求头携带同一个 conversation ID 才会进入 handler。
-
-## 本地开发
+EdgeOne CLI 1.7.7 要求 Agent 项目在本地联调前关联到 Makers 项目。先安装依赖，再通过 CLI 的关联流程选择对应的项目。手动配置 `.env` 时，以下启动参数会保留本地配置。
 
 ```bash
-npm run dev:makers
+npm ci
+PAGES_SOURCE=skills npm exec -- edgeone makers link
+npm run dev:makers -- --skip-env-sync --skip-ai-gateway-sync
 ```
 
-必须使用 Makers CLI 输出的代理 URL 测试站点和 `/chat`。MCP 可单独验证：
+打开 Makers 代理输出的站点地址，默认端口为 8088。可先验证 Cloud Function，再验证 Agent：
 
 ```bash
-curl http://127.0.0.1:8088/mcp
-```
-
-Agent 可通过 SSE 验证：
-
-```bash
+curl -fsS http://127.0.0.1:8088/api/v1/health
+curl -fsS http://127.0.0.1:8088/mcp
 curl -N http://127.0.0.1:8088/chat \
   -H 'Content-Type: application/json' \
   -H "makers-conversation-id: $(uuidgen)" \
   -d '{"message":"MCP 端点如何接入？"}'
 ```
 
-## 部署
-
-```bash
-npm run deploy:makers -- -n vector-mcp-edge
-```
-
-使用 Token 的 CI 命令：
-
-```bash
-PAGES_SOURCE=skills edgeone makers deploy -n vector-mcp-edge -t "$EO_SECRET"
-```
-
-CNB 流水线中的部署阶段也应使用 `edgeone makers deploy`。部署后依次验证 `/api/v1/health`、`/mcp` 和 `/chat`。
-
-## 从旧 Go RAG 迁移
-
-1. 将模型调用从旧 Go Function 移入 `agents/chat`。
-2. 删除 `/api/v1/chat/*` 与 `/api/v1/mcp/*` 内部 Tool Use 路由。
-3. 保留 `/mcp`，让外部 AI 客户端继续使用原地址。
-4. 前端改为调用 `/chat`，并发送 `makers-conversation-id`。
-5. 用 Makers Store 替代浏览器手工拼接历史消息。
-6. 将 `AI_BASE_URL`、`AI_API_KEY` 改为平台托管的 `AI_GATEWAY_*`。
-7. 将 catch-all Go Framework MCP 改成 `cloud-functions/mcp.js`，避免它接管 VitePress 静态路由。
-
-## 相关文档
-
-- [配置网页端 AI 助手](./ai-assistant)
-- [部署与验证](./deploy-verify)
-- [架构全景图](/features/architecture)
+下一步是 [部署与验证](./deploy-verify)。

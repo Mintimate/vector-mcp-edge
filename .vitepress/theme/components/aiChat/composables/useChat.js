@@ -1,203 +1,185 @@
-import { nextTick, ref } from 'vue'
+import { nextTick, onMounted, onUnmounted, ref } from 'vue'
 
-/**
- * 聊天核心逻辑 composable
- * 封装消息管理、历史记录、滚动控制等基础聊天功能
- */
-export function useChat(convertToHtml) {
+const WIDTH_STORAGE_KEY = 'ai-chat-drawer-width'
+const DEFAULT_DRAWER_WIDTH = 540
+const MIN_DRAWER_WIDTH = 400
+const MAX_DRAWER_WIDTH = 860
+
+function clampWidth(value) {
+  return Math.round(Math.min(Math.max(value, MIN_DRAWER_WIDTH), MAX_DRAWER_WIDTH))
+}
+
+export function useChat() {
   const isOpen = ref(false)
-  const inputMessage = ref('')
+  const isExpanded = ref(false)
+  const isResizing = ref(false)
+  const drawerWidth = ref(DEFAULT_DRAWER_WIDTH)
+  const showScrollBottom = ref(false)
+
   const messages = ref([])
-  const isLoading = ref(false)
   const messagesContainer = ref(null)
   const textareaRef = ref(null)
+  const launcher = ref(null)
+  let followAnswer = true
 
-  // 滚动控制相关
-  const isUserScrolling = ref(false)
-  const scrollTimeout = ref(null)
-
-  /**
-   * 检查是否应该自动滚动到底部
-   */
-  const shouldAutoScroll = () => {
-    if (!messagesContainer.value) return false
+  const scrollToBottom = (smooth = false) => {
     const container = messagesContainer.value
-    const threshold = 100
-    return container.scrollTop + container.clientHeight >= container.scrollHeight - threshold
-  }
-
-  /**
-   * 滚动到底部
-   */
-  const scrollToBottom = () => {
-    if (messagesContainer.value) {
-      messagesContainer.value.scrollTop = messagesContainer.value.scrollHeight
-    }
-  }
-
-  /**
-   * 智能滚动到底部（仅在用户未手动滚动且接近底部时自动滚动）
-   */
-  const smartScrollToBottom = () => {
-    if (!isUserScrolling.value && shouldAutoScroll()) {
-      scrollToBottom()
-    }
-  }
-
-  /**
-   * 处理用户滚动事件
-   */
-  const handleScroll = () => {
-    isUserScrolling.value = true
-    if (scrollTimeout.value) {
-      clearTimeout(scrollTimeout.value)
-    }
-    scrollTimeout.value = setTimeout(() => {
-      isUserScrolling.value = false
-    }, 500)
-  }
-
-  /**
-   * 切换思考内容展开/收起
-   * @param {number} index - 消息索引
-   */
-  const toggleThink = (index) => {
-    messages.value[index].thinkExpanded = !messages.value[index].thinkExpanded
-  }
-
-  /**
-   * 添加欢迎消息
-   * @param {string} welcomeMessage - 欢迎消息文本
-   */
-  const addWelcomeMessage = (welcomeMessage) => {
-    messages.value.push({
-      type: 'ai',
-      text: welcomeMessage,
-      html: convertToHtml(welcomeMessage),
-      timestamp: new Date()
-    })
-  }
-
-  /**
-   * 添加用户消息
-   * @param {string} userMessage - 用户消息文本
-   */
-  const addUserMessage = (userMessage) => {
-    messages.value.push({
-      type: 'user',
-      text: userMessage,
-      html: convertToHtml(userMessage),
-      timestamp: new Date()
-    })
-  }
-
-  /**
-   * 添加 AI 消息占位符
-   * @returns {number} 新增消息的索引
-   */
-  const addAiMessagePlaceholder = () => {
-    const index = messages.value.length
-    messages.value.push({
-      type: 'ai',
-      text: '',
-      html: '',
-      thinkContent: '',
-      thinkHtml: '',
-      thinkExpanded: false,
-      timestamp: new Date()
-    })
-    return index
-  }
-
-  /**
-   * 切换聊天窗口打开/关闭
-   */
-  const toggleChat = () => {
-    isOpen.value = !isOpen.value
-    if (isOpen.value) {
-      nextTick(() => {
-        scrollToBottom()
-        if (textareaRef.value) {
-          textareaRef.value.focus()
-        }
-        if (messagesContainer.value) {
-          messagesContainer.value.addEventListener('scroll', handleScroll, { passive: true })
-        }
-      })
+    if (!container) return
+    if (smooth && typeof container.scrollTo === 'function') {
+      container.scrollTo({ top: container.scrollHeight, behavior: 'smooth' })
     } else {
-      if (messagesContainer.value) {
-        messagesContainer.value.removeEventListener('scroll', handleScroll)
-      }
+      container.scrollTop = container.scrollHeight
+    }
+    followAnswer = true
+    showScrollBottom.value = false
+  }
+
+  const handleScroll = (event) => {
+    const { scrollTop, clientHeight, scrollHeight } = event.currentTarget
+    const distanceToBottom = scrollHeight - scrollTop - clientHeight
+    followAnswer = distanceToBottom < 64
+    showScrollBottom.value = distanceToBottom > 110
+  }
+
+  const updateScroll = (force = false) => {
+    if (force) followAnswer = true
+    if (followAnswer) {
+      nextTick(() => {
+        if (followAnswer) scrollToBottom(false)
+      })
     }
   }
 
-  /**
-   * 关闭聊天窗口
-   */
-  const closeChat = () => {
-    isOpen.value = false
-    if (messagesContainer.value) {
-      messagesContainer.value.removeEventListener('scroll', handleScroll)
-    }
+  const resizeTextarea = () => {
+    const el = textareaRef.value
+    if (!el) return
+    el.style.height = 'auto'
+    const nextHeight = Math.min(el.scrollHeight, 156)
+    el.style.height = `${Math.max(nextHeight, 24)}px`
   }
 
-  /**
-   * 清理滚动监听器和定时器
-   */
-  const cleanup = () => {
-    if (messagesContainer.value) {
-      messagesContainer.value.removeEventListener('scroll', handleScroll)
-    }
-    if (scrollTimeout.value) {
-      clearTimeout(scrollTimeout.value)
-    }
-  }
-
-  /**
-   * 处理键盘事件（Enter 发送）
-   * @param {KeyboardEvent} event
-   * @param {Function} onSend - 发送回调
-   */
-  const handleKeydown = (event, onSend) => {
-    if (event.key === 'Enter' && !event.shiftKey) {
-      if (event.isComposing || event.keyCode === 229) {
-        return
-      }
-      event.preventDefault()
-      onSend()
-    }
-  }
-
-  /**
-   * 格式化时间
-   * @param {Date} timestamp
-   * @returns {string} 格式化后的时间字符串
-   */
-  const formatTime = (timestamp) => {
-    return timestamp.toLocaleTimeString('zh-CN', {
-      hour: '2-digit',
-      minute: '2-digit'
+  const openChat = () => {
+    isOpen.value = true
+    updateScroll(true)
+    nextTick(() => {
+      resizeTextarea()
+      textareaRef.value?.focus()
     })
   }
+
+  const closeChat = () => {
+    stopResize()
+    isOpen.value = false
+    nextTick(() => launcher.value?.focus())
+  }
+
+  const toggleExpand = () => {
+    stopResize()
+    isExpanded.value = !isExpanded.value
+    nextTick(() => textareaRef.value?.focus())
+  }
+
+  // 左边缘拖拽调整抽屉宽度
+  let resizeDrag
+
+  const moveResize = (event) => {
+    if (!resizeDrag || event.pointerId !== resizeDrag.pointerId) return
+    const viewportLimit = Math.max(MIN_DRAWER_WIDTH, window.innerWidth - 24)
+    const width = resizeDrag.width + resizeDrag.x - event.clientX
+    drawerWidth.value = clampWidth(Math.min(width, viewportLimit))
+  }
+
+  const stopResize = (event) => {
+    if (!resizeDrag || (event?.pointerId !== undefined && event.pointerId !== resizeDrag.pointerId)) return
+    const { handle, pointerId, bodyStyle, cursor, userSelect } = resizeDrag
+    resizeDrag = undefined
+    isResizing.value = false
+    bodyStyle.cursor = cursor
+    bodyStyle.userSelect = userSelect
+    window.removeEventListener('blur', stopResize)
+    window.removeEventListener('resize', stopResize)
+    try {
+      if (handle.hasPointerCapture(pointerId)) handle.releasePointerCapture(pointerId)
+    } catch {
+      // The browser may have already released the pointer.
+    }
+    try {
+      localStorage.setItem(WIDTH_STORAGE_KEY, String(drawerWidth.value))
+    } catch {
+      // ignore storage errors
+    }
+  }
+
+  const startResize = (event) => {
+    if (resizeDrag || isExpanded.value || event.button !== 0) return
+    const handle = event.currentTarget
+    const width = handle.parentElement?.getBoundingClientRect().width
+    if (!width) return
+    try {
+      handle.setPointerCapture(event.pointerId)
+    } catch {
+      return
+    }
+    event.preventDefault()
+    const bodyStyle = document.body.style
+    resizeDrag = {
+      handle,
+      pointerId: event.pointerId,
+      x: event.clientX,
+      width,
+      bodyStyle,
+      cursor: bodyStyle.cursor,
+      userSelect: bodyStyle.userSelect
+    }
+    isResizing.value = true
+    bodyStyle.cursor = 'col-resize'
+    bodyStyle.userSelect = 'none'
+    window.addEventListener('blur', stopResize)
+    window.addEventListener('resize', stopResize)
+  }
+
+  const resetDrawerWidth = () => {
+    drawerWidth.value = clampWidth(DEFAULT_DRAWER_WIDTH)
+    try {
+      localStorage.setItem(WIDTH_STORAGE_KEY, String(drawerWidth.value))
+    } catch {
+      // ignore storage errors
+    }
+  }
+
+  onMounted(() => {
+    try {
+      const saved = Number(localStorage.getItem(WIDTH_STORAGE_KEY))
+      if (Number.isFinite(saved) && saved >= MIN_DRAWER_WIDTH) {
+        drawerWidth.value = clampWidth(saved)
+      }
+    } catch {
+      // ignore storage errors
+    }
+  })
+
+  onUnmounted(() => stopResize())
 
   return {
     isOpen,
-    inputMessage,
+    isExpanded,
+    isResizing,
+    drawerWidth,
+    showScrollBottom,
     messages,
-    isLoading,
     messagesContainer,
     textareaRef,
-    scrollToBottom,
-    smartScrollToBottom,
+    launcher,
     handleScroll,
-    toggleThink,
-    addWelcomeMessage,
-    addUserMessage,
-    addAiMessagePlaceholder,
-    toggleChat,
+    scrollToBottom,
+    updateScroll,
+    resizeTextarea,
+    openChat,
     closeChat,
-    cleanup,
-    handleKeydown,
-    formatTime
+    toggleExpand,
+    startResize,
+    moveResize,
+    stopResize,
+    resetDrawerWidth
   }
 }

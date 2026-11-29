@@ -16,7 +16,8 @@
 |------|------|
 | **已有 VitePress 项目** | 本地能正常 `npm run dev` 启动 |
 | **CNB 账号** | 访问 [cnb.cool](https://cnb.cool) 注册账号和组织 |
-| **Node.js >= 18** | 推荐 22 LTS |
+| **Node.js 24** | 本仓库要求 24.11.0 或更新版本，使用 npm 安装依赖 |
+| **Makers 项目** | 用于部署和联调 Agent 与 Cloud Function |
 
 ## 你将完成什么？
 

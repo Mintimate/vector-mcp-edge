@@ -1,8 +1,8 @@
 # 常见问题 FAQ
 
-## 为什么 MCP 与 Agent 要分开放？
+## MCP 与 Agent 在同一个项目中如何分工？
 
-MCP 是外部客户端的协议入口，Agent 是网页端的模型运行时。分开后路径级 Node Function 无需持有模型密钥或会话状态，Agent 则可以直接使用 Makers AI Gateway、Store 和中止能力。
+MCP 是外部客户端的检索入口，网页端通过 Agent 获得模型回答。两者部署在同一个 Makers 项目，共用 CNB 知识库。Agent 通过平台访问 AI Gateway 和会话 Store。
 
 ## 为什么我会觉得“快速开始”和“方案对比”冲突？
 
@@ -10,19 +10,19 @@ MCP 是外部客户端的协议入口，Agent 是网页端的模型运行时。�
 
 ## CNB Token 需要手动配置吗？
 
-托管 Agent 中的 `CNB_KNOWLEDGE_BASE_TOKEN` 是业务变量，需要通过 `edgeone makers env set` 配置。不要把 Token 暴露到 `AI_` 前缀的浏览器变量中。
+托管 Agent 中的 `CNB_KNOWLEDGE_BASE_TOKEN` 是业务变量，需要通过 `edgeone makers env set` 配置。凭据只在服务端读取。浏览器公开配置使用 `VITE_` 前缀。
 
 ## `top_k` 设置多少合适？
 
-建议从 3 开始。若召回不足可升到 5；若噪音过多可降到 2~3 并结合 `keyword` 过滤。
+建议从 3 开始。召回不足时可增到 5。结果偏题时，试着缩小问题范围或加入相关术语。
 
 ## 多轮历史保存在哪里？
 
-前端只保存一个 conversation ID。具体消息由 `context.store.openaiSession(conversationId)` 管理，不需要浏览器重复发送历史数组。
+Makers Store 通过 `context.store.openaiSession(conversationId)` 管理消息。网页在当前对话中复用 ID，刷新页面或开始新对话时生成新 ID。
 
 ## AI Gateway 变量需要手动上传吗？
 
-只要 `.env.example` 声明 `AI_GATEWAY_API_KEY` 与 `AI_GATEWAY_BASE_URL`，Makers 部署流程会自动配置。`AI_GATEWAY_MODEL` 可以留空使用项目默认模型。
+声明 Agent 框架后，Makers 可为线上运行时注入网关凭据。本地联调时在 `.env` 中填写可用的网关配置。`AI_GATEWAY_MODEL` 可留空以使用项目默认模型。 [Makers Models 接入](https://pages.edgeone.ai/document/makers-models-integration)
 
 ## 如何判断检索质量是否变差？
 

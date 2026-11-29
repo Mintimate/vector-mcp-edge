@@ -6,11 +6,11 @@ Cloud Native Build，集代码托管、流水线、知识库、部署能力于�
 
 ## EdgeOne Makers
 
-腾讯云的边缘静态托管与函数能力平台，可部署站点和边缘函数。
+腾讯云的 Web 和 Agent 开发部署平台，支持静态站点、Cloud Functions 和托管 Agent。
 
 ## Edge Function
 
-运行在边缘节点的函数计算能力，用于构建低延迟 API（本项目用于 MCP Server）。
+运行在边缘节点的函数计算能力。项目早期的 MCP 实现使用过这一运行时。
 
 ## Node Cloud Function
 
@@ -42,7 +42,7 @@ Retrieval-Augmented Generation，先检索再生成的问答模式。
 
 ## `keyword`
 
-关键词过滤参数，常与语义查询组合以提升精确度。
+本项目 MCP 工具的可选补充术语，会和原问题合成一次语义查询。
 
 ## Streamable HTTP
 

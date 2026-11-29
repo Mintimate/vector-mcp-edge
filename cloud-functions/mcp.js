@@ -1,3 +1,5 @@
+import { queryKnowledgeBase } from '../lib/cnb-knowledge.mjs'
+
 const SERVER_NAME = 'vector-mcp-edge-knowledge-mcp'
 const SERVER_VERSION = '3.0.0'
 const PROTOCOL_VERSION = '2025-03-26'
@@ -16,13 +18,14 @@ Documentation: https://vector-mcp-edge.mintimate.cn/`
 
 const QUICKSTART = `# Quick Start
 
-1. Host the Markdown repository on CNB and enable the knowledge-base pipeline.
-2. Declare AI_GATEWAY_* and CNB_KNOWLEDGE_BASE_* in .env.example.
-3. Configure the CNB URL and token with edgeone makers env set.
-4. Run PAGES_SOURCE=skills edgeone makers dev.
-5. Deploy with PAGES_SOURCE=skills edgeone makers deploy.
-6. Connect external AI clients to https://<domain>/mcp.
-7. Call POST /chat with a makers-conversation-id header.`
+1. Install the dependencies with Node.js 24 and npm ci.
+2. Push your Markdown to CNB and run the knowledge:update pipeline.
+3. Set the server variables listed in .env.example in Makers and in .env for local development.
+4. Link the EdgeOne Makers project and run npm run dev:makers -- --skip-env-sync --skip-ai-gateway-sync to use your local variables.
+5. Deploy with npm run deploy:makers -- --platform skill-unknown.
+6. Connect your MCP client to https://<domain>/mcp. For Agent chat, send a JSON message to POST /chat with the makers-conversation-id header.
+
+Guide: https://vector-mcp-edge.mintimate.cn/guide/getting-started.html`
 
 const SOLUTIONS = `# Solution Overview
 
@@ -38,7 +41,7 @@ const tools = [
       type: 'object',
       properties: {
         query: { type: 'string', description: 'Natural-language search query in Chinese or English.' },
-        keyword: { type: 'string', description: 'Optional semicolon-separated keywords.' },
+        keyword: { type: 'string', description: 'Optional terms to include in the semantic search query.' },
         top_k: { type: 'number', description: 'Maximum results (default 5, range 1-10).' }
       },
       required: ['query']
@@ -89,17 +92,17 @@ export async function onRequest(context) {
 
   const useSSE = request.headers.get('accept')?.includes('text/event-stream')
   if (Array.isArray(payload)) {
-    const results = (await Promise.all(payload.map(item => dispatch(item, context.env)))).filter(Boolean)
+    const results = (await Promise.all(payload.map(item => dispatch(item, context)))).filter(Boolean)
     if (!results.length) return withCors(new Response(null, { status: 202 }))
     return useSSE ? sse(results) : json(results)
   }
 
-  const result = await dispatch(payload, context.env)
+  const result = await dispatch(payload, context)
   if (!result) return withCors(new Response(null, { status: 202 }))
   return useSSE ? sse([result]) : json(result)
 }
 
-async function dispatch(request, env) {
+async function dispatch(request, context) {
   switch (request?.method) {
     case 'initialize':
       return rpcOK(request.id, {
@@ -112,7 +115,7 @@ async function dispatch(request, env) {
     case 'tools/list':
       return rpcOK(request.id, { tools })
     case 'tools/call':
-      return callTool(request.id, request.params, env)
+      return callTool(request.id, request.params, context)
     case 'notifications/initialized':
       return null
     default:
@@ -120,7 +123,7 @@ async function dispatch(request, env) {
   }
 }
 
-async function callTool(id, params, env) {
+async function callTool(id, params, { env = {}, request }) {
   const name = params?.name
   const args = params?.arguments ?? {}
   if (name === 'get_project_info') return rpcOK(id, textContent(PROJECT_INFO))
@@ -132,37 +135,23 @@ async function callTool(id, params, env) {
   }
 
   try {
-    const content = await queryKnowledgeBase(args, env)
+    const payload = await queryKnowledgeBase({
+      url: env.CNB_KNOWLEDGE_BASE_URL || env.KNOWLEDGE_API_URL,
+      token: env.CNB_KNOWLEDGE_BASE_TOKEN || env.CNB_TOKEN,
+      query: args.query,
+      topK: args.top_k,
+      keyword: args.keyword,
+      signal: request.signal
+    })
+    const content = formatKnowledgePayload(payload)
     return rpcOK(id, textContent(content || 'No results found for the given query.'))
   } catch (error) {
     return rpcOK(id, { ...textContent(`Error querying knowledge base: ${error.message}`), isError: true })
   }
 }
 
-async function queryKnowledgeBase(args, env) {
-  const url = env.CNB_KNOWLEDGE_BASE_URL || env.KNOWLEDGE_API_URL
-  const token = env.CNB_KNOWLEDGE_BASE_TOKEN || env.CNB_TOKEN
-  if (!url || !token) throw new Error('CNB knowledge-base environment variables are missing')
-
-  const response = await fetch(url, {
-    method: 'POST',
-    headers: {
-      Authorization: token,
-      'Content-Type': 'application/json; charset=utf-8'
-    },
-    body: JSON.stringify({
-      query: args.query,
-      ...(args.keyword ? { keyword: args.keyword } : {}),
-      top_k: clampTopK(args.top_k)
-    })
-  })
-  if (!response.ok) throw new Error(`knowledge API ${response.status}: ${await response.text()}`)
-  return formatKnowledgePayload(await response.json())
-}
-
 function formatKnowledgePayload(payload) {
-  const items = collectItems(payload)
-  if (!items.length) return JSON.stringify(payload, null, 2)
+  const items = collectItems(payload).filter(isRecord)
   return items.map((item, index) => {
     const metadata = isRecord(item.metadata) ? item.metadata : {}
     const title = firstString(metadata, ['name', 'title', 'path']) || 'Untitled'
@@ -182,11 +171,6 @@ function collectItems(value) {
     if (nested.length) return nested
   }
   return [value]
-}
-
-function clampTopK(value) {
-  const number = Number(value)
-  return Number.isFinite(number) ? Math.max(1, Math.min(10, Math.floor(number))) : 5
 }
 
 function firstString(value, keys) {

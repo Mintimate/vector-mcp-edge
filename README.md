@@ -1,192 +1,54 @@
-
 # VitePress MCP 智能检索
 
-> 一份教程 + 思路演示（兼具 Demo），展示如何为 VitePress 文档站点赋予 AI 语义搜索能力
+这是一个可运行的教程项目，演示如何在 CNB 为文档建立向量索引，并在一个 EdgeOne Makers 项目里部署 VitePress、MCP 和网页问答 Agent。
 
-📖 **在线文档**：[vector-mcp-edge.mintimate.cn](https://vector-mcp-edge.mintimate.cn/)
+访客点开站点导航栏的 **问 AI** 即可提问。Makers Agent 检索 CNB 文档后流式输出答案和来源链接。外部 AI 客户端通过 `/mcp` 查询同一个知识库。 [在线文档](https://vector-mcp-edge.mintimate.cn/) · [MCP 体验](https://vector-mcp-edge.mintimate.cn/features/mcp-endpoint)
 
-## ✨ 项目简介
+## 架构
 
-本项目是一份**教程文档与思路演示**（兼具可运行的 Demo），围绕「如何为 VitePress 文档添加 MCP 智能检索」这一主题，提供从零到一的完整搭建思路与实践参考。
+| 目录或配置 | 职责 |
+| --- | --- |
+| `.cnb/pipeline/knowledge-base.yml` | 主分支推送后，通过 `knowledge:update` 对站点 Markdown 切片并建立索引 |
+| `agents/chat/`、`agents/stop/` | OpenAI Agents SDK、Makers AI Gateway、会话及流式问答 |
+| `cloud-functions/` | Node.js Cloud Function 提供 `/mcp` 和 `/api/v1/health` |
+| `lib/cnb-knowledge.mjs` | Agent 与 MCP 共用的 CNB 检索客户端 |
+| `.vitepress/theme/components/aiChat/` | 同域调用 Agent，显示检索进度和 Markdown 答案 |
+| `guide/`、`features/`、`slides/` | 搭建指南、架构介绍与演示文稿 |
 
-核心思路：通过 [CNB](https://cnb.cool/) 平台完成文档向量化，在腾讯云 **EdgeOne Makers** 中用路径级 Node Cloud Function 提供标准 MCP 端点，并用 Makers 托管 Agent 提供网页端多轮问答。
+Oh My Rime 的文档站通过 Go Cloud Function 接入独立部署的 Agent。本项目借鉴它的多轮会话和流式交互，站点可以在同一个 Makers 项目里直接请求 `/chat`。 [Oh My Rime 文档站](https://cnb.cool/Mintimate/rime/DocVitePressOMR) · [架构全景图](https://vector-mcp-edge.mintimate.cn/features/architecture)
 
-> **注意**：本项目的重点在于**讲解思路和演示流程**，而非提供一个开箱即用的工具库。你可以参考本项目的方案设计和代码示例，将相同的思路应用到自己的文档站点中。
+## 本地运行
 
-## 🎯 你能从中学到什么
-
-- **🧠 文档向量化** — 如何利用 CNB 知识库，一行配置实现文档自动分块、Embedding、索引构建
-- **⚡ Makers 一体化托管** — 静态站点、路径级 Cloud Function 与 Agent 在同一项目构建部署
-- **🤖 托管 Agent** — 使用 OpenAI Agents SDK、Makers AI Gateway、会话存储和 SSE 流式响应
-- **🌐 MCP 协议接入** — 如何通过标准化 Model Context Protocol 接口，对接 Cursor、VS Code、Claude Desktop 等主流 AI 工具
-- **🤖 网页端 AI 助手** — 浏览器只负责交互，检索编排与多轮记忆由托管 Agent 完成
-- **🔀 方案演进对比** — 从浏览器手工 Tool Calling 演进到 Makers 托管 Agent
-- **🛠️ 落地实践经验** — 最佳实践、FAQ、故障排查、术语表，覆盖从搭建到维护的常见问题
-
-## 🟢 在线体验
-
-本项目自身就是 Makers 混合方案的真实落地产物，已部署可用的 MCP 端点与网页 Agent：
-
-| 项目 | 说明 |
-|------|------|
-| **服务地址** | `https://vector-mcp-edge.mintimate.cn/mcp` |
-| **传输协议** | Streamable HTTP |
-| **协议版本** | `2025-03-26` |
-
-### 快速接入
-
-复制以下配置到你的 AI 工具中，即可立即体验：
-
-**Cursor** (`.cursor/mcp.json`)：
-```json
-{
-  "mcpServers": {
-    "vector-mcp-edge-docs": {
-      "url": "https://vector-mcp-edge.mintimate.cn/mcp",
-      "transport": "streamable-http"
-    }
-  }
-}
-```
-
-**VS Code** (`.vscode/mcp.json`)：
-```json
-{
-  "servers": {
-    "vector-mcp-edge-docs": {
-      "type": "http",
-      "url": "https://vector-mcp-edge.mintimate.cn/mcp"
-    }
-  }
-}
-```
-
-更多客户端配置请参阅 [在线文档 - MCP 端点](https://vector-mcp-edge.mintimate.cn/features/mcp-endpoint)。
-
-## 🏗️ 技术栈
-
-| 技术 | 用途 |
-|------|------|
-| [VitePress](https://vitepress.dev/) | 静态文档站点生成 |
-| [CNB](https://cnb.cool/) | 代码托管 & 知识库向量化 |
-| [EdgeOne Makers](https://edgeone.ai/) | 站点、Cloud Function 与 Agent 托管 |
-| [OpenAI Agents SDK](https://openai.github.io/openai-agents-js/) | Agent 编排、工具调用与流式运行 |
-| Node Cloud Function | 标准 MCP Streamable HTTP 端点 |
-| [Slidev](https://sli.dev/) | 演示文稿 |
-| [Mermaid](https://mermaid.js.org/) | 架构图 & 流程图渲染 |
-
-## 🚀 快速开始
-
-### 环境要求
-
-- Node.js >= 22
-- npm
-- Go >= 1.24（用于本地开发 Cloud Function）
-
-### 本地开发
+使用 Node.js 24（至少 24.11.0）和 npm。
 
 ```bash
-# 克隆仓库
 git clone https://cnb.cool/shenzhen/lecturer/vector-mcp-edge.git
 cd vector-mcp-edge
-
-# 安装依赖（会自动安装 slides 子项目依赖）
-npm install
-
-# 启动 Makers 本地代理（包含站点、Agent 与 Cloud Function）
-npm run dev:makers
+npm ci
+npm run dev
 ```
 
-### 构建产物
+`npm run dev` 预览静态文档。联调 MCP 和 Agent 时，先关联 Makers 项目，将 `.env.example` 复制为 `.env`，填写可用的 CNB 知识库与 AI Gateway 配置，再启动 Makers 代理。
 
 ```bash
-# 构建文档站点（含演示文稿）
-npm run build
+npm run dev:makers -- --skip-env-sync --skip-ai-gateway-sync
 ```
 
-构建产物输出到 `.vitepress/dist` 目录。
-
-### 本地预览
+打开 CLI 输出的代理地址，默认是 `http://127.0.0.1:8088`。在网页点击 **问 AI**，或用下列命令检查流式响应。
 
 ```bash
-npm run preview
+curl -N http://127.0.0.1:8088/chat \
+  -H 'Content-Type: application/json' \
+  -H "makers-conversation-id: $(uuidgen)" \
+  -d '{"message":"如何给 VitePress 文档配置 CNB 知识库？"}'
 ```
 
-## 📁 项目结构
+`npm run build` 构建文档和演示文稿，输出到 `.vitepress/dist`。`npm run build:makers` 还会打包 Cloud Function 和 Agent。 [Makers 与托管 Agent 指南](https://vector-mcp-edge.mintimate.cn/guide/cloud-function)
 
-```
-vector-mcp-edge/
-├── .cnb.yml                  # CNB 平台 CI/CD 配置（向量化 + 同步 + 部署）
-├── .vitepress/
-│   ├── config.mts            # VitePress 站点配置
-│   └── theme/                # 自定义主题与样式
-├── agents/                   # Makers 托管 Agent（聊天、会话、SSE、停止）
-│   ├── chat/                 # POST /chat：知识库问答 Agent
-│   ├── stop/                 # POST /stop：终止运行中的会话
-│   ├── _model.ts             # AI Gateway 模型适配
-│   └── _shared.ts            # SSE 与响应工具
-├── cloud-functions/          # 路径级 Node Cloud Functions
-│   ├── mcp.js                # /mcp：标准 MCP + CNB 知识库工具
-│   └── api/v1/health.js      # /api/v1/health
-├── guide/                    # 搭建教程文档
-│   ├── getting-started.md    # 快速开始
-│   ├── deploy-cnb.md         # 托管到 CNB
-│   ├── knowledge-base.md     # 知识库向量化
-│   ├── cloud-function.md     # Makers Cloud Function + Agent（推荐）
-│   ├── deploy-verify.md      # 部署与验证
-│   ├── ai-assistant.md       # 配置网页端 AI 助手
-│   ├── extend-tools.md       # 扩展更多 MCP 工具
-│   ├── mcp-server.md         # JS Edge Function（已归档）
-│   └── ...                   # 最佳实践、FAQ、故障排查、术语表
-├── features/                 # 功能与效果文档
-│   ├── solutions.md          # 方案演进与对比
-│   ├── architecture.md       # 架构全景图
-│   ├── solution-go-function.md  # Makers 托管方案详情
-│   ├── mcp-endpoint.md       # 本站 MCP 端点（Live Demo）
-│   ├── slides.md             # 演示文稿入口
-│   ├── solution-mcp.md       # JS Serverless MCP（已归档）
-│   └── solution-rag.md       # Go RAG 自建服务（已归档）
-├── slides/                   # Slidev 演示文稿
-│   ├── slides.md             # 演示文稿内容
-│   └── package.json          # Slidev 依赖
-├── public/                   # 静态资源
-├── edgeone.json              # EdgeOne Makers 与 Agent 框架配置
-├── index.md                  # 站点首页
-├── package.json              # 项目依赖配置
-└── LICENSE                   # MIT 开源协议
-```
+## 部署
 
-## 🚢 部署
+1. 将文档仓库托管到 CNB，运行向量化流水线并确认能查询文档。
+2. 为 Makers 项目配置 `CNB_KNOWLEDGE_BASE_URL` 与具有仓库读取权限的 `CNB_KNOWLEDGE_BASE_TOKEN`。如使用 CNB 自动部署，将流水线的密钥引用替换为自己的密钥仓库并提供 `EO_SECRET`。
+3. 部署同一个 Makers 项目，依次验证 `/api/v1/health`、`/mcp` 和 `/chat`。 [部署与验证](https://vector-mcp-edge.mintimate.cn/guide/deploy-verify)
 
-### CNB 自动部署
-
-项目已配置 `.cnb.yml`，推送到 CNB 平台后会自动触发：
-
-1. **知识库向量化** — 自动扫描所有 Markdown 文件，构建向量索引
-2. **代码同步** — 自动同步到 GitHub 镜像仓库
-3. **Makers 部署** — 同时发布 VitePress、路径级 Node Cloud Function 与托管 Agent
-
-### 手动部署到 EdgeOne Makers
-
-```bash
-npm run deploy:makers -- -n vector-mcp-edge
-```
-
-## 📖 文档导航
-
-完整文档请访问 👉 [vector-mcp-edge.mintimate.cn](https://vector-mcp-edge.mintimate.cn/)
-
-- **[上手体验](https://vector-mcp-edge.mintimate.cn/features/)** — 方案对比、架构设计、在线 Demo
-- **[搭建教程](https://vector-mcp-edge.mintimate.cn/guide/)** — 从零开始，一步步搭建 MCP 智能检索
-- **[MCP 端点](https://vector-mcp-edge.mintimate.cn/features/mcp-endpoint)** — 复制配置即可在 AI 编辑器中体验
-- **[演示文稿](https://vector-mcp-edge.mintimate.cn/slides/)** — 项目介绍 Slides
-
-## 🤝 适合谁
-
-- 想为自己的文档站点添加 AI 语义搜索能力的开发者
-- 对 MCP 协议、向量检索、边缘函数感兴趣的技术爱好者
-- 希望了解 CNB + EdgeOne 生态实践的同学
-
-## 📄 开源协议
-
-本项目基于 [MIT](./LICENSE) 协议开源。
+项目使用 [MIT 协议](./LICENSE)。

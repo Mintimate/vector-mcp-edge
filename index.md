@@ -4,7 +4,7 @@ layout: home
 hero:
   name: "VitePress MCP 智能检索"
   text: "为文档站点赋予 AI 语义搜索能力"
-  tagline: 基于 CNB 平台知识库 + 腾讯云 EdgeOne Edge Function
+  tagline: 使用 CNB 向量检索和 EdgeOne Makers 托管 Agent
   image:
     src: /favicon.svg
     alt: VitePress MCP 智能检索
@@ -19,7 +19,7 @@ hero:
 features:
   - icon: 🎯
     title: 手把手搭建教程
-    details: 从 VitePress 初始化、CNB 托管、知识库向量化到 MCP Server 部署验证，一条主线带你从零到一。
+    details: 从 CNB 向量化到发布 VitePress、MCP 和网页 Agent，逐步验证完整链路。
   - icon: 🧠
     title: CNB 知识库一键向量化
     details: push 即触发自动分块、Embedding、索引构建，无需自建向量数据库，一行配置即可实现文档语义检索。
@@ -27,12 +27,12 @@ features:
     title: EdgeOne Makers 一体化托管
     details: 同一项目托管 VitePress、MCP Cloud Function 与多轮 Agent，统一构建、部署和观测。
   - icon: 🔀
-    title: 两种方案按需选择
+    title: 网页问答与 MCP
     details: 标准 MCP 服务外部 AI 工具，Makers 托管 Agent 服务网页访客，两条入口共享同一份 CNB 知识库。
   - icon: 🌐
     title: 标准 MCP 协议
     details: 遵循 Model Context Protocol 标准接口，你的文档知识库可被任何支持 MCP 的 AI 助手直接接入。
   - icon: 🔌
-    title: 本站即最佳示例
-    details: 本项目自身就内置了一个可用的 MCP 端点，部署后即可让 AI 工具检索本教程内容，边学边验证。
+    title: 在线体验
+    details: 点击导航栏的「问 AI」体验文档问答，也可以用自己的 MCP 客户端连接本站。
 ---

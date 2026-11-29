@@ -6,7 +6,7 @@ import ThemeToggle from './components/ThemeToggle.vue'
 const { Layout } = DefaultTheme
 
 const aiChatConfig = {
-  welcomeMessage: import.meta.env.AI_WELCOME_MESSAGE || undefined
+  welcomeMessage: import.meta.env.VITE_AI_WELCOME_MESSAGE || undefined
 }
 </script>
 

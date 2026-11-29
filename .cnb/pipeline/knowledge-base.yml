@@ -4,6 +4,8 @@ main:
     - name: "向量化数据"
       stages:
         - name: build knowledge base
-          image: cnbcool/knowledge-base
-          settings:
-            include: "**/**.md"
+          type: knowledge:update
+          options:
+            include: ["index.md", "guide/**.md", "features/**.md"]
+            exclude: ["features/solution-rag.md", "features/solution-mcp.md", "guide/mcp-server.md"]
+            issueSyncEnabled: false
