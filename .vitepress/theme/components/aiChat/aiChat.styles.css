@@ -78,6 +78,7 @@
   right: 12px;
   bottom: 12px;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr) auto;
   width: min(var(--drawer-width, 540px), calc(100vw - 24px));
   overflow: hidden;
@@ -171,6 +172,7 @@
   justify-content: space-between;
   align-items: center;
   gap: 12px;
+  min-width: 0;
   padding: 14px 16px 14px 20px;
   border-bottom: 1px solid color-mix(in srgb, var(--vp-c-divider) 65%, transparent);
   background: linear-gradient(
@@ -284,6 +286,7 @@
 /* ===== 消息主区域 ===== */
 .ai-chat-body {
   position: relative;
+  min-width: 0;
   min-height: 0;
   display: flex;
   flex-direction: column;
@@ -291,7 +294,9 @@
 
 .ai-chat-messages {
   flex: 1;
+  min-width: 0;
   min-height: 0;
+  overflow-x: hidden;
   overflow-y: auto;
   padding: 20px 22px 24px;
   overscroll-behavior: contain;
@@ -425,6 +430,7 @@
 
 /* ===== 消息项 ===== */
 .chat-message {
+  min-width: 0;
   margin-bottom: 22px;
   overflow-wrap: anywhere;
 }
@@ -670,6 +676,7 @@
 /* ===== 助手正文 Markdown 精修排版 ===== */
 .message-text {
   min-width: 0;
+  max-width: 100%;
   color: var(--vp-c-text-1);
   font-size: 14.5px;
   line-height: 1.72;
@@ -783,6 +790,7 @@
 /* ===== 表格外层圆角滚动容器 ===== */
 .message-text :deep(.md-table-wrap) {
   width: 100%;
+  max-width: 100%;
   overflow-x: auto;
   border: 1px solid color-mix(in srgb, var(--vp-c-divider) 85%, transparent);
   border-radius: 12px;
@@ -940,6 +948,7 @@
 
 /* ===== 现代一体式输入区（Composer） ===== */
 .ai-chat-footer {
+  min-width: 0;
   padding: 10px 18px 16px;
 }
 
@@ -950,6 +959,7 @@
 .composer-card {
   display: flex;
   flex-direction: column;
+  min-width: 0;
   padding: 11px 12px 9px 15px;
   border: 1px solid color-mix(in srgb, var(--vp-c-divider) 92%, transparent);
   border-radius: 16px;
@@ -994,6 +1004,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 10px;
+  min-width: 0;
   margin-top: 8px;
 }
 
@@ -1012,6 +1023,8 @@
   display: flex;
   align-items: center;
   gap: 8px;
+  min-width: 0;
+  max-width: 100%;
   margin-left: auto;
   flex-shrink: 0;
 }
@@ -1020,6 +1033,9 @@
   display: inline-flex;
   align-items: center;
   gap: 7px;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
   padding: 3px 9px;
   border: 1px solid color-mix(in srgb, var(--vp-c-divider) 75%, transparent);
   border-radius: 99px;
@@ -1042,10 +1058,17 @@
   display: inline-flex;
   align-items: center;
   gap: 3px;
+  flex-shrink: 0;
 }
 
 .composer-metric-speed svg {
   color: var(--vp-c-brand-1);
+}
+
+.composer-metric-tokens {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .composer-metric-speed + .composer-metric-tokens::before {
@@ -1058,6 +1081,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  flex-shrink: 0;
   width: 32px;
   height: 32px;
   padding: 0;
