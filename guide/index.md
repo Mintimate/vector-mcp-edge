@@ -1,38 +1,20 @@
 # 搭建教程
 
-欢迎来到 `vector-mcp-edge` 项目的搭建教程区。这里按"先主线、后扩展、再运维"的顺序组织，帮你从零开始搭建自己的 MCP 智能检索服务。
+文档放在 CNB，流水线为其建立向量索引。读者在文档站提问时，服务端检索匹配片段并生成带来源的回答。问答服务可托管在 EdgeOne Makers，也可以部署在你现有的平台。
 
-## 推荐阅读顺序
-1. [快速开始](./getting-started.md)
-2. [托管到 CNB](./deploy-cnb.md)
-3. [知识库向量化](./knowledge-base.md)
-4. [EdgeOne Makers 与托管 Agent](./cloud-function.md) — 当前推荐方案
-5. [部署与验证](./deploy-verify.md)
+## 接入顺序
 
-## 章节地图
+1. 阅读 [快速开始](./getting-started)，确认要索引的文档目录和站点的部署方式。
+2. [托管文档到 CNB](./deploy-cnb)，配置 [知识库向量化](./knowledge-base) 并验证检索。
+3. 按现有部署选择 [Makers 托管 Agent](./cloud-function) 或 [自有后端接入](./self-hosted-agent)。
+4. [接入网页助手](./ai-assistant)，验证回答包含可打开的文档来源。Makers 项目可以用 [Preview 部署](./deploy-verify) 验证完整链路。
 
-### 主线教程
+## 客户端与维护
 
-- [快速开始](./getting-started.md)
-- [托管到 CNB](./deploy-cnb.md)
-- [知识库向量化](./knowledge-base.md)
-- [EdgeOne Makers 与托管 Agent](./cloud-function.md) — 当前推荐方案
-- [部署与验证](./deploy-verify.md)
+- [本站 MCP 端点](../features/mcp-endpoint) · [扩展 MCP 工具](./extend-tools)
+- [最佳实践](./best-practices) · [常见问题](./faq) · [故障排查](./troubleshooting) · [术语表](./glossary)
 
-### 历史教程（已归档）
+## 历史实现
 
-- [JS Edge Function 实现 MCP Server](./mcp-server.md) — 早期实现方式，保留作协议参考
-
-### 实战与维护
-
-- [扩展更多 MCP 工具](./extend-tools.md)
-- [配置网页端 AI 助手](./ai-assistant.md)
-- [最佳实践](./best-practices.md)
-- [常见问题 FAQ](./faq.md)
-- [故障排查](./troubleshooting.md)
-- [术语表](./glossary.md)
-
-## 你可以这样用
-
-- **第一次落地**：按“推荐阅读顺序”一路走到底
-- **线上问题排查**：直接看 [故障排查](./troubleshooting.md) 与 [FAQ](./faq.md)
+- [JS Edge Function MCP Server](./mcp-server)
+- [Go RAG 自建服务](../features/solution-rag)

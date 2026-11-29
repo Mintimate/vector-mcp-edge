@@ -1,5 +1,13 @@
 # 故障排查
 
+## 问答返回了答案，但没有文档依据
+
+先按 [验证检索](./knowledge-base#验证检索) 用已知文档词直接调用 CNB，记录是否召回相关片段和来源。随后用同一个问题调用实际的问答端点。
+
+- **Makers** 的 SSE 流应包含 CNB 检索调用、成功的 `tool_result` 和后续答案。若直接返回答案，核对模型的工具调用能力、工具注册及检索策略。
+- **自有后端** 先查看服务端是否在生成前请求 CNB，再核对 JSON 的 `answer` 与 `sources`。来源为空时检查索引范围和过滤条件。
+- **服务端返回的来源正确但网页未显示** 时，按实际响应检查 [前端调用约定](./ai-assistant)、流解析或 JSON 解析以及链接渲染。
+
 ## 1. 部署成功但 `/mcp` 无响应
 
 **可能原因**：
@@ -71,7 +79,7 @@
 
 ## 7. Agent 返回环境变量错误
 
-运行 `edgeone makers env ls`，确认 `CNB_KNOWLEDGE_BASE_URL` 与 `CNB_KNOWLEDGE_BASE_TOKEN` 已配置。AI Gateway 的变量需要在 `.env.example` 中声明，才能由 Makers 部署流程自动注入。
+在 Makers 控制台检查变量名和 Preview 或 Production 的作用域，确认目标环境同时有 CNB 查询地址、令牌及模型网关配置。若站点能打开但 `/chat` 返回 503，先查看 Agent 的配置错误和日志。自有后端通过目标平台的服务端环境注入相同的 CNB 和模型配置。 [Makers 环境变量](./cloud-function#配置服务端环境变量) · [自有后端环境变量](./self-hosted-agent#准备-cnb-和模型)
 
 ## 8. 停止生成无效
 

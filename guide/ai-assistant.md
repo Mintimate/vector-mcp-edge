@@ -1,8 +1,8 @@
 # 配置网页端 AI 助手
 
-本项目的 VitePress 站点与 Agent 同域部署。导航栏的 **问 AI** 打开聊天面板，访客可以查看每条回答的检索进度、停止生成、重试中断的回答或开启新对话。代码位于 `.vitepress/theme/components/aiChat/`。
+先选定 [Makers 托管 Agent](./cloud-function) 或 [自有后端](./self-hosted-agent)，再按问答服务的协议接入网页。本站的 VitePress 组件位于 `.vitepress/theme/components/aiChat/`，通过同域 SSE 接口显示检索进度、回答和来源。
 
-## 调用约定
+## Makers 托管 Agent
 
 | 端点 | 请求 |
 | --- | --- |
@@ -24,7 +24,7 @@ const response = await fetch('/chat', {
 })
 ```
 
-## 流式响应
+### 流式响应
 
 `/chat` 返回 `text/event-stream`，每个事件用空行分隔。客户端读取 `data:` 中的 JSON，收到 `data: [DONE]` 后完成本轮回答。
 
@@ -40,8 +40,27 @@ const response = await fetch('/chat', {
 
 浏览器点击停止时会立即中止本地读取，并向 Makers 发送停止请求。同一会话会等待停止请求结束后再接收新问题。连接中断时，面板会保留已经收到的回答。
 
-## 本地验证与自定义
+### 本地验证与自定义
 
 完成项目关联和本地配置后，启动 Makers 代理并访问 CLI 输出的地址。VitePress 开发端口用于预览静态页面。若需要调整面板欢迎语，在构建环境设置 `VITE_AI_WELCOME_MESSAGE`。它会公开到浏览器，网关与 CNB 凭据由 Makers 服务端读取。 [本地联调](./cloud-function#本地联调)
 
 [部署与验证](./deploy-verify) · [故障排查](./troubleshooting)
+
+## 自有后端 JSON
+
+如果后端沿用现有协议，按现有约定消费响应。使用 [本仓库的最小示例](./self-hosted-agent) 时，向问答接口提交 `{ "message": "..." }`，响应中的 `answer` 是回答文本，`sources` 是本轮检索的文档列表。
+
+```js
+async function askDocs(message, signal) {
+  const response = await fetch('/api/chat', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ message }),
+    signal
+  })
+  if (!response.ok) throw new Error('问答请求失败')
+  return response.json()
+}
+```
+
+在网页显示回答，按来源的 `title` 和 `url` 渲染可打开的链接。页面可用 `AbortController` 取消本地等待，服务端在运行时支持的情况下将取消信号传给检索与模型调用。自有后端的会话、认证和跨域规则按自身的部署配置。
