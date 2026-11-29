@@ -1,4 +1,8 @@
-import { queryKnowledgeBase } from '../lib/cnb-knowledge.mjs'
+import {
+  extractKnowledgeTitle,
+  queryKnowledgeBase,
+  resolveKnowledgeSourceUrl
+} from '../lib/cnb-knowledge.mjs'
 
 const SERVER_NAME = 'vector-mcp-edge-knowledge-mcp'
 const SERVER_VERSION = '3.0.0'
@@ -135,29 +139,40 @@ async function callTool(id, params, { env = {}, request }) {
   }
 
   try {
+    const knowledgeBaseUrl = env.CNB_KNOWLEDGE_BASE_URL || env.KNOWLEDGE_API_URL
     const payload = await queryKnowledgeBase({
-      url: env.CNB_KNOWLEDGE_BASE_URL || env.KNOWLEDGE_API_URL,
+      url: knowledgeBaseUrl,
       token: env.CNB_KNOWLEDGE_BASE_TOKEN || env.CNB_TOKEN,
       query: args.query,
       topK: args.top_k,
       keyword: args.keyword,
       signal: request.signal
     })
-    const content = formatKnowledgePayload(payload)
+    const content = formatKnowledgePayload(payload, {
+      knowledgeBaseUrl,
+      siteUrl: env.DOCS_SITE_URL,
+      docsRoot: env.DOCS_SOURCE_DIR
+    })
     return rpcOK(id, textContent(content || 'No results found for the given query.'))
   } catch (error) {
     return rpcOK(id, { ...textContent(`Error querying knowledge base: ${error.message}`), isError: true })
   }
 }
 
-function formatKnowledgePayload(payload) {
+function formatKnowledgePayload(payload, linkOptions = {}) {
   const items = collectItems(payload).filter(isRecord)
   return items.map((item, index) => {
     const metadata = isRecord(item.metadata) ? item.metadata : {}
-    const title = firstString(metadata, ['name', 'title', 'path']) || 'Untitled'
     const content = firstString(item, ['chunk', 'content', 'text', 'pageContent', 'page_content']) || JSON.stringify(item)
+    const rawPath = firstString(metadata, ['path']) || firstString(item, ['path'])
+    const rawSource = firstString(metadata, ['url', 'source']) || firstString(item, ['url', 'source'])
+    const { title } = extractKnowledgeTitle({ item, metadata, content, path: rawPath })
     const score = typeof item.score === 'number' ? ` (relevance: ${item.score.toFixed(3)})` : ''
-    const source = firstString(metadata, ['url', 'source'])
+    const source = resolveKnowledgeSourceUrl({
+      url: rawSource,
+      path: rawPath,
+      ...linkOptions
+    })
     return `## ${index + 1}. ${title}${score}\n\n${content}${source ? `\nSource: ${source}` : ''}`
   }).join('\n\n---\n\n')
 }

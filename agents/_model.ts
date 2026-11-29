@@ -130,6 +130,8 @@ export interface AgentEnv {
   AI_GATEWAY_MODEL?: string;
   CNB_KNOWLEDGE_BASE_URL: string;
   CNB_KNOWLEDGE_BASE_TOKEN: string;
+  DOCS_SITE_URL?: string;
+  DOCS_SOURCE_DIR?: string;
 }
 
 export function getAgentEnv(source: Record<string, string | undefined> | undefined): AgentEnv {
@@ -152,6 +154,8 @@ export function getAgentEnv(source: Record<string, string | undefined> | undefin
     AI_GATEWAY_MODEL: env.AI_GATEWAY_MODEL?.trim(),
     CNB_KNOWLEDGE_BASE_URL: knowledgeUrl!.trim(),
     CNB_KNOWLEDGE_BASE_TOKEN: knowledgeToken!.trim(),
+    DOCS_SITE_URL: env.DOCS_SITE_URL?.trim() || undefined,
+    DOCS_SOURCE_DIR: env.DOCS_SOURCE_DIR?.trim() || undefined,
   };
 }
 

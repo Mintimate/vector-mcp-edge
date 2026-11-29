@@ -1,6 +1,10 @@
 import { tool } from '@openai/agents';
 import { z } from 'zod';
-import { queryKnowledgeBase } from '../../lib/cnb-knowledge.mjs';
+import {
+  extractKnowledgeTitle,
+  queryKnowledgeBase,
+  resolveKnowledgeSourceUrl,
+} from '../../lib/cnb-knowledge.mjs';
 import type { AgentEnv } from '../_model';
 
 export const KNOWLEDGE_TOOL_NAME = 'query_knowledge_base';
@@ -43,10 +47,19 @@ export function createKnowledgeTool(
           const content = firstString(item, ['chunk', 'content', 'text', 'pageContent', 'page_content']);
           if (!content) return [];
           const metadata = isRecord(item.metadata) ? item.metadata : {};
-          const source = firstString(metadata, ['url', 'source']) || firstString(item, ['url', 'source']);
+          const rawSource = firstString(metadata, ['url', 'source']) || firstString(item, ['url', 'source']);
+          const rawPath = firstString(metadata, ['path']) || firstString(item, ['path']);
+          const { title } = extractKnowledgeTitle({ item, metadata, content, path: rawPath });
+          const url = resolveKnowledgeSourceUrl({
+            url: rawSource,
+            path: rawPath,
+            knowledgeBaseUrl: env.CNB_KNOWLEDGE_BASE_URL,
+            siteUrl: env.DOCS_SITE_URL,
+            docsRoot: env.DOCS_SOURCE_DIR,
+          });
           return [{
-            title: firstString(metadata, ['name', 'title', 'path']) || firstString(item, ['title', 'name']),
-            url: source && /^https?:\/\//i.test(source) ? source : undefined,
+            title,
+            url,
             content: content.slice(0, 1800),
           }];
         }).slice(0, topK);
