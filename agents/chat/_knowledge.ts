@@ -4,8 +4,9 @@ import { queryKnowledgeBase } from '../../lib/cnb-knowledge.mjs';
 import type { AgentEnv } from '../_model';
 
 export const KNOWLEDGE_TOOL_NAME = 'query_knowledge_base';
+export const MAX_KNOWLEDGE_SEARCHES = 2;
 
-type KnowledgeSummary = {
+export type KnowledgeSummary = {
   status: 'ok' | 'empty' | 'error';
   content: string;
 };
@@ -13,20 +14,21 @@ type KnowledgeSummary = {
 export function createKnowledgeTool(
   env: AgentEnv,
   signal: AbortSignal,
-  onResult: (summary: KnowledgeSummary) => void,
+  onResult: (callId: string | undefined, summary: KnowledgeSummary) => void,
 ) {
-  let searched = false;
+  let searches = 0;
   return tool({
     name: KNOWLEDGE_TOOL_NAME,
-    description: 'Search CNB for vector-mcp-edge documentation and source links. Use once for factual questions in scope.',
+    description: 'Search CNB for project documentation and source links. Use a second query only to fill a specific gap in the first results.',
     parameters: z.object({
       query: z.string().min(2).max(500).describe('A focused documentation question.'),
       top_k: z.number().int().min(1).max(8).nullable().describe('Maximum results. Use null for the default of 5.'),
     }),
-    isEnabled: () => !searched,
-    async execute({ query, top_k }) {
-      if (searched) return 'Use the documentation already retrieved in this turn.';
-      searched = true;
+    isEnabled: () => searches < MAX_KNOWLEDGE_SEARCHES,
+    async execute({ query, top_k }, _context, details) {
+      if (searches >= MAX_KNOWLEDGE_SEARCHES) return 'Search budget exhausted. Answer from the evidence already retrieved.';
+      searches += 1;
+      const callId = details?.toolCall?.callId;
       const topK = top_k ?? 5;
       try {
         const payload = await queryKnowledgeBase({
@@ -50,16 +52,16 @@ export function createKnowledgeTool(
         }).slice(0, topK);
 
         if (!hits.length) {
-          onResult({ status: 'empty', content: '没有检索到相关文档' });
+          onResult(callId, { status: 'empty', content: '没有检索到相关文档' });
           return 'No matching documentation was found.';
         }
 
-        onResult({ status: 'ok', content: `已找到 ${hits.length} 条文档片段` });
+        onResult(callId, { status: 'ok', content: `已找到 ${hits.length} 条文档片段` });
         return JSON.stringify(hits);
       } catch (error) {
         signal.throwIfAborted();
         console.error('[agent/chat] CNB search failed', error instanceof Error ? error.name : 'Unknown error');
-        onResult({ status: 'error', content: '知识库查询失败' });
+        onResult(callId, { status: 'error', content: '知识库查询失败' });
         return 'CNB knowledge retrieval failed. Tell the user that documentation could not be verified.';
       }
     },
