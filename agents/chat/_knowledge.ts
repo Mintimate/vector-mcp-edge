@@ -9,9 +9,9 @@ import type { AgentEnv } from '../_model';
 
 export const KNOWLEDGE_TOOL_NAME = 'query_knowledge_base';
 export const MAX_KNOWLEDGE_SEARCHES = 2;
-const DEFAULT_TOP_K = 4;
-const MAX_TOP_K = 6;
-const MAX_CHUNK_CHARS = 1_100;
+const DEFAULT_TOP_K = 5;
+const MAX_TOP_K = 8;
+const MAX_CHUNK_CHARS = 1_800;
 const MAX_SUMMARY_SOURCES = 5;
 
 export type KnowledgeSource = {
