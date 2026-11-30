@@ -9,6 +9,9 @@ import type { AgentEnv } from '../_model';
 
 export const KNOWLEDGE_TOOL_NAME = 'query_knowledge_base';
 export const MAX_KNOWLEDGE_SEARCHES = 2;
+const DEFAULT_TOP_K = 4;
+const MAX_TOP_K = 6;
+const MAX_CHUNK_CHARS = 1_100;
 const MAX_SUMMARY_SOURCES = 5;
 
 export type KnowledgeSource = {
@@ -35,14 +38,14 @@ export function createKnowledgeTool(
     description: 'Search CNB for project documentation and source links. Use a second query only to fill a specific gap in the first results.',
     parameters: z.object({
       query: z.string().min(2).max(500).describe('A focused documentation question.'),
-      top_k: z.number().int().min(1).max(8).nullable().describe('Maximum results. Use null for the default of 5.'),
+      top_k: z.number().int().min(1).max(MAX_TOP_K).nullable().describe(`Maximum results. Use null for the default of ${DEFAULT_TOP_K}.`),
     }),
     isEnabled: () => searches < MAX_KNOWLEDGE_SEARCHES,
     async execute({ query, top_k }, _context, details) {
       if (searches >= MAX_KNOWLEDGE_SEARCHES) return 'Search budget exhausted. Answer from the evidence already retrieved.';
       searches += 1;
       const callId = details?.toolCall?.callId;
-      const topK = top_k ?? 5;
+      const topK = top_k ?? DEFAULT_TOP_K;
       const queryText = query.trim();
       try {
         const payload = await queryKnowledgeBase({
@@ -72,7 +75,7 @@ export function createKnowledgeTool(
             rank,
             url,
             path: rawPath,
-            content: content.slice(0, 1800),
+            content: content.slice(0, MAX_CHUNK_CHARS),
           }];
         }).slice(0, topK);
 
